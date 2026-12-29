@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type CropInput, type LocationChanges, type SiteChanges } from "./api";
+import {
+  api,
+  type CropInput,
+  type LocationChanges,
+  type SiteChanges,
+  type VarietyInput,
+} from "./api";
 
 const keys = {
   health: ["health"],
@@ -8,6 +14,7 @@ const keys = {
   locations: ["locations"],
   settings: ["settings"],
   crops: ["crops"],
+  varieties: ["varieties"],
 } as const;
 
 export const useHealth = () =>
@@ -103,6 +110,37 @@ export function useRemoveCrop() {
   return useMutation({
     mutationFn: api.removeCrop,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.crops }),
+  });
+}
+
+export const useVarieties = () => useQuery({ queryKey: keys.varieties, queryFn: api.varieties });
+
+/** One variety with its lots. Shares a key prefix with the list, so both refresh together. */
+export const useVariety = (id: string) =>
+  useQuery({ queryKey: [...keys.varieties, id], queryFn: () => api.variety(id) });
+
+export function useAddVariety() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.addVariety,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.varieties }),
+  });
+}
+
+export function useUpdateVariety() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, changes }: { id: string; changes: VarietyInput }) =>
+      api.updateVariety(id, changes),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.varieties }),
+  });
+}
+
+export function useRemoveVariety() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.removeVariety,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.varieties }),
   });
 }
 

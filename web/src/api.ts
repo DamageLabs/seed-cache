@@ -61,6 +61,8 @@ export interface Crop {
   /** From 0 to 1. */
   freshGerminationRate: number | null;
   storageLifeYears: number | null;
+  /** Offered as the species of a new variety. Null for crops that span several. */
+  defaultSpecies: string | null;
   isolationDistanceFt: number | null;
   minPlantsForSeed: number | null;
   sowingMethod: SowingMethod | null;
@@ -70,6 +72,36 @@ export interface Crop {
 }
 
 export type CropInput = Omit<Crop, "id">;
+
+export type Pollination = "open_pollinated" | "hybrid";
+
+export interface Variety {
+  id: string;
+  cropId: string;
+  cropName: string;
+  name: string;
+  /** Kept apart from the crop: varieties cross within a species. */
+  species: string | null;
+  pollination: Pollination | null;
+  daysToMaturity: number | null;
+  spacingIn: number | null;
+  lotCount: number;
+}
+
+export type VarietyInput = Omit<Variety, "id" | "cropName" | "lotCount">;
+
+export interface LotSummary {
+  id: string;
+  code: string;
+  harvestYear: number;
+  sourceType: "bought" | "traded" | "saved" | null;
+  sourceName: string | null;
+  unit: "grams" | "seeds";
+}
+
+export interface VarietyDetail extends Variety {
+  lots: LotSummary[];
+}
 
 /** A failed request, with a message written for the user. */
 export class ApiError extends Error {
@@ -133,6 +165,13 @@ export const api = {
   updateCrop: (id: string, changes: CropInput) =>
     request<Crop>("PATCH", `/api/crops/${id}`, changes),
   removeCrop: (id: string) => request<void>("DELETE", `/api/crops/${id}`),
+
+  varieties: () => request<Variety[]>("GET", "/api/varieties"),
+  variety: (id: string) => request<VarietyDetail>("GET", `/api/varieties/${id}`),
+  addVariety: (variety: VarietyInput) => request<Variety>("POST", "/api/varieties", variety),
+  updateVariety: (id: string, changes: VarietyInput) =>
+    request<Variety>("PATCH", `/api/varieties/${id}`, changes),
+  removeVariety: (id: string) => request<void>("DELETE", `/api/varieties/${id}`),
 
   settings: () => request<Settings>("GET", "/api/settings"),
   updateSettings: (changes: Partial<Settings>) =>
