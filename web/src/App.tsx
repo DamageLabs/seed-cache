@@ -1,53 +1,124 @@
-import { AppShell, Badge, Container, Group, Stack, Text, Title } from "@mantine/core";
-import { useEffect, useState } from "react";
+import {
+  Alert,
+  AppShell,
+  Burger,
+  Button,
+  Center,
+  Container,
+  Group,
+  Loader,
+  NavLink,
+  Stack,
+  Title,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { Link, Route, Routes, useLocation } from "react-router";
+import { AcornLogo } from "./components/AcornLogo";
+import { HomePage } from "./pages/HomePage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
+import { SitesPage } from "./pages/SitesPage";
+import { useSetupStatus } from "./queries";
 
-type Health = "checking" | "ok" | "down";
-
-const HEALTH_LABEL: Record<Health, { text: string; color: string }> = {
-  checking: { text: "Checking the server…", color: "gray" },
-  ok: { text: "Server and database connected", color: "green" },
-  down: { text: "Can't reach the server", color: "red" },
-};
-
-async function fetchHealth(signal: AbortSignal): Promise<Health> {
-  const response = await fetch("/api/health", { signal });
-  if (!response.ok) return "down";
-  const body: { status?: string } = await response.json();
-  return body.status === "ok" ? "ok" : "down";
-}
+const PAGES = [
+  { path: "/", label: "Inventory" },
+  { path: "/sites", label: "Sites and locations" },
+  { path: "/settings", label: "Settings" },
+];
 
 export function App() {
-  const [health, setHealth] = useState<Health>("checking");
+  const setup = useSetupStatus();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then(setHealth)
-      .catch(() => {
-        if (!controller.signal.aborted) setHealth("down");
-      });
-    return () => controller.abort();
-  }, []);
+  if (setup.isPending) {
+    return (
+      <Center h="100vh">
+        <Loader aria-label="Loading Seed Cache" />
+      </Center>
+    );
+  }
 
-  const label = HEALTH_LABEL[health];
+  if (setup.isError) {
+    return (
+      <Container size="xs" py="xl">
+        <Stack align="flex-start">
+          <Title order={1}>Seed Cache</Title>
+          <Alert color="red" title="Can't reach the server" w="100%">
+            {setup.error.message}
+          </Alert>
+          <Button onClick={() => setup.refetch()} loading={setup.isFetching}>
+            Try again
+          </Button>
+        </Stack>
+      </Container>
+    );
+  }
+
+  // Nothing else is reachable until the first site exists.
+  if (setup.data.needsSetup) return <SetupPage />;
+
+  return <Shell />;
+}
+
+function Shell() {
+  const [menuOpen, menu] = useDisclosure(false);
+  const { pathname } = useLocation();
 
   return (
-    <AppShell header={{ height: 56 }} padding="md">
+    <AppShell
+      header={{ height: 56 }}
+      navbar={{ width: 240, breakpoint: "sm", collapsed: { mobile: !menuOpen } }}
+      padding="md"
+    >
       <AppShell.Header>
-        <Group h="100%" px="md">
-          <Title order={1} size="h3">
-            Seed Cache
-          </Title>
+        <Group h="100%" px="md" gap="sm" wrap="nowrap">
+          <Burger
+            opened={menuOpen}
+            onClick={menu.toggle}
+            hiddenFrom="sm"
+            size="sm"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+          />
+          <Group gap={8} wrap="nowrap">
+            <AcornLogo />
+            <Title order={1} size="h3">
+              Seed Cache
+            </Title>
+          </Group>
         </Group>
       </AppShell.Header>
+
+      <AppShell.Navbar p="xs" component="nav" aria-label="Main">
+        {PAGES.map((page) => (
+          <NavLink
+            key={page.path}
+            component={Link}
+            to={page.path}
+            label={page.label}
+            active={pathname === page.path}
+            aria-current={pathname === page.path ? "page" : undefined}
+            onClick={menu.close}
+          />
+        ))}
+      </AppShell.Navbar>
+
       <AppShell.Main>
-        <Container size="sm">
-          <Stack align="flex-start">
-            <Text>Inventory screens have not been built yet.</Text>
-            <Badge color={label.color} variant="light" size="lg" role="status">
-              {label.text}
-            </Badge>
-          </Stack>
+        <Container size="md" px={0} ml={0}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/sites" element={<SitesPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route
+              path="*"
+              element={
+                <Stack align="flex-start">
+                  <Title order={2}>Page not found</Title>
+                  <Button component={Link} to="/" variant="light">
+                    Go to inventory
+                  </Button>
+                </Stack>
+              }
+            />
+          </Routes>
         </Container>
       </AppShell.Main>
     </AppShell>

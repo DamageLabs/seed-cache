@@ -1,6 +1,11 @@
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Db } from "./db.js";
+import { HttpError } from "./http.js";
+import { registerLocationRoutes } from "./routes/locations.js";
+import { registerSettingsRoutes } from "./routes/settings.js";
+import { registerSetupRoutes } from "./routes/setup.js";
+import { registerSiteRoutes } from "./routes/sites.js";
 
 export interface AppOptions {
   db: Db;
@@ -20,6 +25,25 @@ export function buildApp({ db, webDir, logger = false }: AppOptions): FastifyIns
       app.log.error(error, "database health check failed");
       return reply.code(503).send({ status: "error", database: "unavailable" });
     }
+  });
+
+  registerSetupRoutes(app, db);
+  registerSiteRoutes(app, db);
+  registerLocationRoutes(app, db);
+  registerSettingsRoutes(app, db);
+
+  // Every error leaves as { error, field? }. Only messages written for the
+  // user are passed on; anything unexpected is logged and replaced.
+  app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
+    if (error instanceof HttpError && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({ error: error.message, field: error.field });
+    }
+    const status = error.statusCode;
+    if (!(error instanceof HttpError) && status && status >= 400 && status < 500) {
+      return reply.code(status).send({ error: "The request could not be understood" });
+    }
+    app.log.error(error);
+    return reply.code(500).send({ error: "Something went wrong on the server" });
   });
 
   if (webDir) {
