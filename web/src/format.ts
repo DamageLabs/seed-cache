@@ -46,3 +46,10 @@ export function formatYearsAndMonths(value: number): string {
   if (months > 0 || years === 0) parts.push(`${months} mo`);
   return parts.join(" ");
 }
+
+export const POLLINATION_LABELS = {
+  open_pollinated: "Open-pollinated",
+  hybrid: "Hybrid",
+} as const;
+
+export const SOURCE_LABELS = { bought: "Bought", traded: "Traded", saved: "Saved" } as const;
