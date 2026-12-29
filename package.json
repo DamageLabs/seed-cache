@@ -1,0 +1,26 @@
+{
+  "name": "seed-cache",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace @seed-cache/server",
+    "dev:web": "npm run dev --workspace @seed-cache/web",
+    "build": "npm run build --workspaces",
+    "start": "node server/dist/index.js",
+    "test": "npm run test --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "check": "biome check .",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12"
+  }
+}
