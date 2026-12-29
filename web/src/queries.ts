@@ -182,6 +182,15 @@ export const useUpdateContainer = () =>
   );
 export const useRemoveContainer = () => useLotMutation(api.removeContainer);
 
+/** Sample data spans varieties, lots and locations, so everything is read again. */
+export function useRemoveSampleData() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.removeSampleData,
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({

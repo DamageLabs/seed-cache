@@ -210,6 +210,48 @@ describe("inventory", () => {
     expect(form.getByLabelText(/^Plants saved from/)).toBeVisible();
   });
 
+  it("offers to remove sample data only when some is loaded", async () => {
+    start();
+    renderApp("/");
+    await screen.findByRole("rowheader", { name: "A24-001" });
+    expect(screen.queryByText("Sample data is loaded")).not.toBeInTheDocument();
+  });
+
+  it("removes sample data after confirming", async () => {
+    const server = fakeServer({
+      sites: [HOME],
+      locations: [PANTRY],
+      crops: [OKRA],
+      varieties: [CLEMSON],
+      inventory: [OKRA_LOT],
+      hasSampleData: true,
+    });
+    const { user } = renderApp("/");
+
+    expect(await screen.findByText("Sample data is loaded")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Remove sample data" }));
+    await user.click(within(await dialog()).getByRole("button", { name: "Remove" }));
+
+    expect(await screen.findByText("No seed lots yet.")).toBeVisible();
+    expect(screen.queryByText("Sample data is loaded")).not.toBeInTheDocument();
+    expect(server.requests).toContainEqual({ call: "DELETE /api/sample-data", body: undefined });
+  });
+
+  it("explains when sample data cannot be removed", async () => {
+    const server = fakeServer({ sites: [HOME], inventory: [OKRA_LOT], hasSampleData: true });
+    server.failNext(
+      "DELETE /api/sample-data",
+      409,
+      "Some of your own lots or containers use a sample variety or location.",
+    );
+    const { user } = renderApp("/");
+
+    await user.click(await screen.findByRole("button", { name: "Remove sample data" }));
+    const confirm = within(await dialog());
+    await user.click(confirm.getByRole("button", { name: "Remove" }));
+    expect(await confirm.findByText(/Some of your own lots/)).toBeVisible();
+  });
+
   it("can add a lot with no containers", async () => {
     const server = start([]);
     const { user } = renderApp("/");

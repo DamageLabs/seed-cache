@@ -42,7 +42,11 @@ afterEach(async () => {
 
 describe("first-run setup", () => {
   it("reports that a fresh install needs setup", async () => {
-    expect((await call("GET", "/api/setup")).body).toEqual({ needsSetup: true, siteId: null });
+    expect((await call("GET", "/api/setup")).body).toEqual({
+      needsSetup: true,
+      siteId: null,
+      hasSampleData: false,
+    });
   });
 
   it("refuses every change until setup is done", async () => {
@@ -75,7 +79,11 @@ describe("first-run setup", () => {
     const id = response.body.id as string;
     expect(getLocalSiteId(db)).toBe(id);
     expect(raw("site", id).updated_site_id).toBe(id);
-    expect((await call("GET", "/api/setup")).body).toEqual({ needsSetup: false, siteId: id });
+    expect((await call("GET", "/api/setup")).body).toEqual({
+      needsSetup: false,
+      siteId: id,
+      hasSampleData: false,
+    });
   });
 
   it("refuses to run twice", async () => {

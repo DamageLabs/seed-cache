@@ -139,6 +139,8 @@ export interface FakeServer {
   lots: Record<string, LotSummary[]>;
   /** Lots with their containers, as the inventory shows them. */
   inventory: Lot[];
+  /** Whether the inventory counts as sample data. */
+  hasSampleData: boolean;
   settings: Settings;
   /** Every request made, as "METHOD /path", with its parsed body. */
   requests: { call: string; body: unknown }[];
@@ -163,6 +165,7 @@ export function fakeServer(
     varieties?: Variety[];
     lots?: Record<string, LotSummary[]>;
     inventory?: Lot[];
+    hasSampleData?: boolean;
   } = {},
 ): FakeServer {
   let offline = false;
@@ -177,6 +180,7 @@ export function fakeServer(
     varieties: structuredClone(initial.varieties ?? []),
     lots: structuredClone(initial.lots ?? {}),
     inventory: structuredClone(initial.inventory ?? []),
+    hasSampleData: initial.hasSampleData ?? false,
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
     failNext: (call, status, error, field) => failures.set(call, json(status, { error, field })),
@@ -228,7 +232,11 @@ export function fakeServer(
         return json(200, { status: "ok", database: "ok" });
       case "GET /api/setup": {
         const own = server.sites.find((site) => site.isThisInstall);
-        return json(200, { needsSetup: !own, siteId: own?.id ?? null });
+        return json(200, {
+          needsSetup: !own,
+          siteId: own?.id ?? null,
+          hasSampleData: server.hasSampleData,
+        });
       }
       case "POST /api/setup":
       case "POST /api/sites": {
@@ -365,6 +373,10 @@ export function fakeServer(
         retotal(lot);
         return new Response(null, { status: 204 });
       }
+      case "DELETE /api/sample-data":
+        server.inventory = [];
+        server.hasSampleData = false;
+        return new Response(null, { status: 204 });
       case "GET /api/settings":
         return json(200, server.settings);
       case "PATCH /api/settings":
