@@ -53,7 +53,7 @@ outside these tables and is never exported or synced.
 | **Location** | Site, name, storage type (room, fridge, freezer) |
 | **Bed** | Site, name |
 | **Setting** | Key and value: number of people, report thresholds, storage multipliers |
-| **Crop** | Name, plants per person per year, seeds sown per established plant, seeds per gram, fresh germination rate, storage life in years at room temperature, isolation distance, minimum plants for seed saving, sowing method (direct or transplant), spring planting-out offset in weeks from last frost, weeks grown indoors before planting out, suitable for fall |
+| **Crop** | Name, default species, plants per person per year, seeds sown per established plant, seeds per gram, fresh germination rate, storage life in years at room temperature, isolation distance, minimum plants for seed saving, sowing method (direct or transplant), spring planting-out offset in weeks from last frost, weeks grown indoors before planting out, suitable for fall |
 | **Variety** | Crop, name, species, open-pollinated or hybrid, days to maturity, spacing |
 
 The app ships with a starter table of common crops. Every figure in it is a
