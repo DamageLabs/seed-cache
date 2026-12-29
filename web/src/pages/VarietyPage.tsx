@@ -114,7 +114,9 @@ export function VarietyPage() {
               {data.lots.map((lot) => (
                 <Table.Tr key={lot.id}>
                   <Table.Th scope="row" fw={500} ff="monospace">
-                    {lot.code}
+                    <Anchor component={Link} to={`/lots/${lot.id}`} inherit>
+                      {lot.code}
+                    </Anchor>
                   </Table.Th>
                   <Table.Td>{lot.harvestYear}</Table.Td>
                   <Table.Td>

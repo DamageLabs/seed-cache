@@ -60,7 +60,7 @@ describe("app shell", () => {
     renderApp();
 
     expect(await screen.findByRole("heading", { name: "Inventory" })).toBeVisible();
-    expect(await screen.findByText("Server and database connected")).toBeVisible();
+    expect(await screen.findByText("No seed lots yet.")).toBeVisible();
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Inventory" })).toHaveAttribute(
       "aria-current",

@@ -5,7 +5,17 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { App } from "./App";
-import type { Crop, Location, LotSummary, Settings, Site, Variety } from "./api";
+import type {
+  Container,
+  Crop,
+  Location,
+  Lot,
+  LotSummary,
+  NewContainer,
+  Settings,
+  Site,
+  Variety,
+} from "./api";
 
 export const DEFAULT_SETTINGS: Settings = {
   peopleCount: 1,
@@ -55,6 +65,71 @@ export const CLEMSON: Variety = {
   lotCount: 0,
 };
 
+export const PANTRY: Location = {
+  id: "location-pantry",
+  siteId: "site-a",
+  name: "Pantry",
+  storageType: "room",
+};
+
+export const FRIDGE: Location = {
+  id: "location-fridge",
+  siteId: "site-a",
+  name: "Fridge",
+  storageType: "fridge",
+};
+
+/** A gram lot of okra with 40 g in the pantry and an empty jar in the fridge. */
+export const OKRA_LOT: Lot = {
+  id: "lot-okra",
+  code: "A24-001",
+  varietyId: "variety-clemson",
+  varietyName: "Clemson Spineless",
+  cropId: "crop-okra",
+  cropName: "Okra",
+  sourceType: "saved",
+  sourceName: "Back garden",
+  harvestYear: 2024,
+  unit: "grams",
+  seedsPerGram: null,
+  plantsSavedFrom: 12,
+  quantity: 40,
+  seedCount: 720,
+  isEmpty: false,
+  containers: [
+    {
+      id: "container-1",
+      code: "A24-001-A1",
+      lotId: "lot-okra",
+      locationId: "location-pantry",
+      locationName: "Pantry",
+      siteId: "site-a",
+      siteCode: "A",
+      siteName: "Home",
+      sealDate: "2024-11-02",
+      desiccantDate: null,
+      quantity: 40,
+      seedCount: 720,
+      isEmpty: false,
+    },
+    {
+      id: "container-2",
+      code: "A24-001-A2",
+      lotId: "lot-okra",
+      locationId: "location-fridge",
+      locationName: "Fridge",
+      siteId: "site-a",
+      siteCode: "A",
+      siteName: "Home",
+      sealDate: null,
+      desiccantDate: null,
+      quantity: 0,
+      seedCount: 0,
+      isEmpty: true,
+    },
+  ],
+};
+
 export interface FakeServer {
   sites: Site[];
   locations: Location[];
@@ -62,6 +137,8 @@ export interface FakeServer {
   varieties: Variety[];
   /** Lots by variety id, shown on the variety page. */
   lots: Record<string, LotSummary[]>;
+  /** Lots with their containers, as the inventory shows them. */
+  inventory: Lot[];
   settings: Settings;
   /** Every request made, as "METHOD /path", with its parsed body. */
   requests: { call: string; body: unknown }[];
@@ -85,6 +162,7 @@ export function fakeServer(
     crops?: Crop[];
     varieties?: Variety[];
     lots?: Record<string, LotSummary[]>;
+    inventory?: Lot[];
   } = {},
 ): FakeServer {
   let offline = false;
@@ -98,6 +176,7 @@ export function fakeServer(
     crops: structuredClone(initial.crops ?? []),
     varieties: structuredClone(initial.varieties ?? []),
     lots: structuredClone(initial.lots ?? {}),
+    inventory: structuredClone(initial.inventory ?? []),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
     failNext: (call, status, error, field) => failures.set(call, json(status, { error, field })),
@@ -108,8 +187,40 @@ export function fakeServer(
 
   const cropName = (cropId: string) => server.crops.find((crop) => crop.id === cropId)?.name ?? "";
 
+  /** A container as the server would return it, named from its location and site. */
+  const buildContainer = (lot: Lot, input: NewContainer): Container => {
+    const location = server.locations.find((candidate) => candidate.id === input.locationId);
+    const site = server.sites.find((candidate) => candidate.id === location?.siteId);
+    const quantity = input.quantity ?? 0;
+    return {
+      id: `container-${nextId++}`,
+      code: `${lot.code}-A${lot.containers.length + 1}`,
+      lotId: lot.id,
+      locationId: input.locationId,
+      locationName: location?.name ?? "",
+      siteId: site?.id ?? "",
+      siteCode: site?.code ?? "",
+      siteName: site?.name ?? "",
+      sealDate: input.sealDate,
+      desiccantDate: input.desiccantDate,
+      quantity,
+      seedCount: lot.unit === "seeds" ? quantity : null,
+      isEmpty: quantity <= 0,
+    };
+  };
+
+  const retotal = (lot: Lot) => {
+    lot.quantity = lot.containers.reduce((total, container) => total + container.quantity, 0);
+    lot.seedCount = lot.unit === "seeds" ? lot.quantity : null;
+    lot.isEmpty = lot.quantity <= 0;
+    return lot;
+  };
+
+  const lotHolding = (containerId: string) =>
+    server.inventory.find((lot) => lot.containers.some((c) => c.id === containerId));
+
   const handle = (method: string, path: string, body: Record<string, unknown>): Response => {
-    const [, , resource, id] = path.split("/");
+    const [, , resource, id, part] = path.split("/");
     const key = `${method} /api/${resource}`;
 
     switch (key) {
@@ -200,6 +311,60 @@ export function fakeServer(
       case "DELETE /api/varieties":
         server.varieties = server.varieties.filter((variety) => variety.id !== id);
         return new Response(null, { status: 204 });
+      case "GET /api/lots": {
+        if (!id) return json(200, server.inventory);
+        const lot = server.inventory.find((candidate) => candidate.id === id);
+        return lot ? json(200, lot) : json(404, { error: "That lot does not exist" });
+      }
+      case "POST /api/lots": {
+        if (part === "containers") {
+          const lot = server.inventory.find((candidate) => candidate.id === id);
+          if (!lot) return json(404, { error: "That lot does not exist" });
+          lot.containers.push(buildContainer(lot, body as unknown as NewContainer));
+          return json(201, retotal(lot));
+        }
+        const { containers, ...fields } = body as { containers: NewContainer[] };
+        const variety = server.varieties.find((candidate) => candidate.id === body.varietyId);
+        const lot = {
+          ...fields,
+          id: `lot-${nextId++}`,
+          code: `A${String(body.harvestYear).slice(2)}-00${server.inventory.length + 1}`,
+          varietyName: variety?.name ?? "",
+          cropId: variety?.cropId ?? "",
+          cropName: variety?.cropName ?? "",
+          containers: [],
+        } as unknown as Lot;
+        for (const container of containers) lot.containers.push(buildContainer(lot, container));
+        server.inventory.push(retotal(lot));
+        return json(201, lot);
+      }
+      case "PATCH /api/lots": {
+        const lot = server.inventory.find((candidate) => candidate.id === id);
+        if (!lot) return json(404, { error: "That lot does not exist" });
+        Object.assign(lot, body);
+        const variety = server.varieties.find((candidate) => candidate.id === lot.varietyId);
+        lot.varietyName = variety?.name ?? lot.varietyName;
+        return json(200, lot);
+      }
+      case "DELETE /api/lots":
+        server.inventory = server.inventory.filter((lot) => lot.id !== id);
+        return new Response(null, { status: 204 });
+      case "PATCH /api/containers": {
+        const lot = lotHolding(id ?? "");
+        const container = lot?.containers.find((candidate) => candidate.id === id);
+        if (!lot || !container) return json(404, { error: "That container does not exist" });
+        Object.assign(container, body);
+        const location = server.locations.find((l) => l.id === container.locationId);
+        container.locationName = location?.name ?? container.locationName;
+        return json(200, lot);
+      }
+      case "DELETE /api/containers": {
+        const lot = lotHolding(id ?? "");
+        if (!lot) return json(404, { error: "That container does not exist" });
+        lot.containers = lot.containers.filter((container) => container.id !== id);
+        retotal(lot);
+        return new Response(null, { status: 204 });
+      }
       case "GET /api/settings":
         return json(200, server.settings);
       case "PATCH /api/settings":

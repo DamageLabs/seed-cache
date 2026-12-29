@@ -1,4 +1,4 @@
-import type { StorageType } from "./api";
+import type { StorageType, Unit } from "./api";
 
 export const MONTHS = [
   "January",
@@ -53,3 +53,26 @@ export const POLLINATION_LABELS = {
 } as const;
 
 export const SOURCE_LABELS = { bought: "Bought", traded: "Traded", saved: "Saved" } as const;
+
+const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3));
+
+/** "2024-11-02" becomes "2 Nov 2024". Null becomes a dash. */
+export function formatDate(value: string | null): string {
+  if (!value) return "—";
+  const [year, month, day] = value.split("-").map(Number);
+  return `${day} ${SHORT_MONTHS[(month ?? 1) - 1]} ${year}`;
+}
+
+const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const grams = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/**
+ * A quantity in its lot's unit, with the seed count for gram lots when it is
+ * known: "100.5 g (about 1,769 seeds)" or "45 seeds".
+ */
+export function formatQuantity(quantity: number, unit: Unit, seedCount: number | null): string {
+  if (unit === "seeds")
+    return `${wholeNumber.format(quantity)} ${quantity === 1 ? "seed" : "seeds"}`;
+  const weight = `${grams.format(quantity)} g`;
+  return seedCount === null ? weight : `${weight} (about ${wholeNumber.format(seedCount)} seeds)`;
+}

@@ -15,7 +15,8 @@ import { useDisclosure } from "@mantine/hooks";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { AcornLogo } from "./components/AcornLogo";
 import { CropsPage } from "./pages/CropsPage";
-import { HomePage } from "./pages/HomePage";
+import { InventoryPage } from "./pages/InventoryPage";
+import { LotPage } from "./pages/LotPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { SitesPage } from "./pages/SitesPage";
@@ -96,7 +97,10 @@ function Shell() {
         {PAGES.map((page) => {
           // A page stays highlighted on the pages beneath it, such as one variety.
           const active =
-            pathname === page.path || (page.path !== "/" && pathname.startsWith(`${page.path}/`));
+            pathname === page.path ||
+            (page.path === "/"
+              ? pathname.startsWith("/lots/")
+              : pathname.startsWith(`${page.path}/`));
           return (
             <NavLink
               key={page.path}
@@ -114,7 +118,8 @@ function Shell() {
       <AppShell.Main>
         <Container size="md" px={0} ml={0}>
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<InventoryPage />} />
+            <Route path="/lots/:id" element={<LotPage />} />
             <Route path="/varieties" element={<VarietiesPage />} />
             <Route path="/varieties/:id" element={<VarietyPage />} />
             <Route path="/crops" element={<CropsPage />} />

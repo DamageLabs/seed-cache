@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
+  type ContainerChanges,
   type CropInput,
   type LocationChanges,
+  type LotChanges,
+  type NewContainer,
   type SiteChanges,
   type VarietyInput,
 } from "./api";
@@ -15,6 +18,7 @@ const keys = {
   settings: ["settings"],
   crops: ["crops"],
   varieties: ["varieties"],
+  lots: ["lots"],
 } as const;
 
 export const useHealth = () =>
@@ -143,6 +147,40 @@ export function useRemoveVariety() {
     onSuccess: () => client.invalidateQueries({ queryKey: keys.varieties }),
   });
 }
+
+export const useLots = () => useQuery({ queryKey: keys.lots, queryFn: api.lots });
+
+export const useLot = (id: string) =>
+  useQuery({ queryKey: [...keys.lots, id], queryFn: () => api.lot(id) });
+
+/** A change to lots or containers also changes what each variety and location holds. */
+function useLotMutation<Input, Result>(mutationFn: (input: Input) => Promise<Result>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.lots }),
+        client.invalidateQueries({ queryKey: keys.varieties }),
+      ]),
+  });
+}
+
+export const useAddLot = () => useLotMutation(api.addLot);
+export const useUpdateLot = () =>
+  useLotMutation(({ id, changes }: { id: string; changes: LotChanges }) =>
+    api.updateLot(id, changes),
+  );
+export const useRemoveLot = () => useLotMutation(api.removeLot);
+export const useAddContainer = () =>
+  useLotMutation(({ lotId, container }: { lotId: string; container: NewContainer }) =>
+    api.addContainer(lotId, container),
+  );
+export const useUpdateContainer = () =>
+  useLotMutation(({ id, changes }: { id: string; changes: ContainerChanges }) =>
+    api.updateContainer(id, changes),
+  );
+export const useRemoveContainer = () => useLotMutation(api.removeContainer);
 
 export function useUpdateSettings() {
   const client = useQueryClient();

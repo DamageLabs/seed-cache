@@ -103,6 +103,72 @@ export interface VarietyDetail extends Variety {
   lots: LotSummary[];
 }
 
+export type SourceType = "bought" | "traded" | "saved";
+export type Unit = "grams" | "seeds";
+
+/** A jar, packet or bag holding part of a lot. Its quantity is worked out, never stored. */
+export interface Container {
+  id: string;
+  code: string;
+  lotId: string;
+  locationId: string;
+  locationName: string;
+  siteId: string;
+  siteCode: string;
+  siteName: string;
+  sealDate: string | null;
+  desiccantDate: string | null;
+  /** In the lot's unit. */
+  quantity: number;
+  /** Null on a gram lot when seeds per gram is not known. */
+  seedCount: number | null;
+  isEmpty: boolean;
+}
+
+export interface Lot {
+  id: string;
+  code: string;
+  varietyId: string;
+  varietyName: string;
+  cropId: string;
+  cropName: string;
+  sourceType: SourceType | null;
+  sourceName: string | null;
+  harvestYear: number;
+  unit: Unit;
+  /** The lot's own figure. Null means the crop's is used. */
+  seedsPerGram: number | null;
+  plantsSavedFrom: number | null;
+  quantity: number;
+  seedCount: number | null;
+  isEmpty: boolean;
+  containers: Container[];
+}
+
+export interface NewContainer {
+  locationId: string;
+  /** Null for a container that starts empty. */
+  quantity: number | null;
+  sealDate: string | null;
+  desiccantDate: string | null;
+}
+
+export type ContainerChanges = Omit<NewContainer, "quantity">;
+
+export interface LotChanges {
+  varietyId: string;
+  sourceType: SourceType | null;
+  sourceName: string | null;
+  seedsPerGram: number | null;
+  plantsSavedFrom: number | null;
+}
+
+export interface NewLot extends LotChanges {
+  harvestYear: number;
+  unit: Unit;
+  containers: NewContainer[];
+}
+
 /** A failed request, with a message written for the user. */
 export class ApiError extends Error {
   constructor(
@@ -172,6 +238,17 @@ export const api = {
   updateVariety: (id: string, changes: VarietyInput) =>
     request<Variety>("PATCH", `/api/varieties/${id}`, changes),
   removeVariety: (id: string) => request<void>("DELETE", `/api/varieties/${id}`),
+
+  lots: () => request<Lot[]>("GET", "/api/lots"),
+  lot: (id: string) => request<Lot>("GET", `/api/lots/${id}`),
+  addLot: (lot: NewLot) => request<Lot>("POST", "/api/lots", lot),
+  updateLot: (id: string, changes: LotChanges) => request<Lot>("PATCH", `/api/lots/${id}`, changes),
+  removeLot: (id: string) => request<void>("DELETE", `/api/lots/${id}`),
+  addContainer: (lotId: string, container: NewContainer) =>
+    request<Lot>("POST", `/api/lots/${lotId}/containers`, container),
+  updateContainer: (id: string, changes: ContainerChanges) =>
+    request<Lot>("PATCH", `/api/containers/${id}`, changes),
+  removeContainer: (id: string) => request<void>("DELETE", `/api/containers/${id}`),
 
   settings: () => request<Settings>("GET", "/api/settings"),
   updateSettings: (changes: Partial<Settings>) =>

@@ -4,6 +4,7 @@ import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
 import { registerCropRoutes } from "./routes/crops.js";
 import { registerLocationRoutes } from "./routes/locations.js";
+import { registerLotRoutes } from "./routes/lots.js";
 import { registerSettingsRoutes } from "./routes/settings.js";
 import { registerSetupRoutes } from "./routes/setup.js";
 import { registerSiteRoutes } from "./routes/sites.js";
@@ -35,6 +36,7 @@ export function buildApp({ db, webDir, logger = false }: AppOptions): FastifyIns
   registerSettingsRoutes(app, db);
   registerCropRoutes(app, db);
   registerVarietyRoutes(app, db);
+  registerLotRoutes(app, db);
 
   // Every error leaves as { error, field? }. Only messages written for the
   // user are passed on; anything unexpected is logged and replaced.
