@@ -3,6 +3,8 @@ export type StorageType = "room" | "fridge" | "freezer";
 export interface SetupStatus {
   needsSetup: boolean;
   siteId: string | null;
+  /** Example inventory has been loaded and can be removed again. */
+  hasSampleData: boolean;
 }
 
 export interface Site {
@@ -249,6 +251,8 @@ export const api = {
   updateContainer: (id: string, changes: ContainerChanges) =>
     request<Lot>("PATCH", `/api/containers/${id}`, changes),
   removeContainer: (id: string) => request<void>("DELETE", `/api/containers/${id}`),
+
+  removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 
   settings: () => request<Settings>("GET", "/api/settings"),
   updateSettings: (changes: Partial<Settings>) =>

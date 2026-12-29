@@ -16,9 +16,18 @@ import {
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { Lot } from "../api";
+import { ConfirmRemove } from "../components/ConfirmRemove";
 import { LotForm } from "../components/LotForm";
 import { formatQuantity } from "../format";
-import { useAddLot, useLocations, useLots, useSites, useVarieties } from "../queries";
+import {
+  useAddLot,
+  useLocations,
+  useLots,
+  useRemoveSampleData,
+  useSetupStatus,
+  useSites,
+  useVarieties,
+} from "../queries";
 
 /** Where a lot's seed is, naming each place once. Empty containers do not count. */
 function storedIn(lot: Lot): string {
@@ -35,6 +44,9 @@ export function InventoryPage() {
   const locations = useLocations();
   const sites = useSites();
   const addLot = useAddLot();
+  const setup = useSetupStatus();
+  const removeSampleData = useRemoveSampleData();
+  const [removingSamples, setRemovingSamples] = useState(false);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [showEmpty, setShowEmpty] = useState(false);
@@ -73,6 +85,19 @@ export function InventoryPage() {
           Add lot
         </Button>
       </Group>
+
+      {setup.data?.hasSampleData && (
+        <Alert color="yellow" title="Sample data is loaded">
+          <Group justify="space-between" gap="sm">
+            <Text size="sm">
+              Some of these lots and varieties are examples for trying the app out.
+            </Text>
+            <Button variant="default" size="xs" onClick={() => setRemovingSamples(true)}>
+              Remove sample data
+            </Button>
+          </Group>
+        </Alert>
+      )}
 
       {missing && (
         <Alert color="blue" title={`Add ${missing.what} first`}>
@@ -156,6 +181,13 @@ export function InventoryPage() {
           {hidden === 1 ? "1 empty lot is hidden." : `${hidden} empty lots are hidden.`}
         </Text>
       )}
+
+      <ConfirmRemove
+        name={removingSamples ? "the sample data" : null}
+        detail="The example lots and varieties are deleted, with anything recorded against them. Your own records are kept."
+        onClose={() => setRemovingSamples(false)}
+        onConfirm={() => removeSampleData.mutateAsync()}
+      />
 
       <Modal opened={adding} onClose={() => setAdding(false)} title="Add lot" size="lg" centered>
         <LotForm
