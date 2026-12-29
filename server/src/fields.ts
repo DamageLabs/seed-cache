@@ -38,3 +38,25 @@ export function monthDayField(label: string) {
     .refine(isRealMonthDay, `${label} is not a real date`)
     .nullable();
 }
+
+function isRealDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** A calendar date as YYYY-MM-DD, or null when not known. */
+export function dateField(label: string) {
+  const message = `${label} must be a date written as YYYY-MM-DD`;
+  return z
+    .string({ error: message })
+    .regex(/^\d{4}-\d\d-\d\d$/, message)
+    .refine(isRealDate, `${label} is not a real date`)
+    .nullable();
+}
+
+/** Today's date where the server runs, as YYYY-MM-DD. */
+export function today(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
