@@ -9,17 +9,13 @@ and how many years of planting it covers.
 
 ## Status
 
-Planning. There is no code yet. The requirements are in [PRD.md](PRD.md), and
-the work is tracked in
+Early development. The project skeleton is in place: the app builds, runs
+locally, and reports that its database is connected. There are no inventory
+screens yet.
+
+The requirements are in [docs/PRD.md](docs/PRD.md), and the work is tracked in
 [GitHub issues](https://github.com/DamageLabs/seed-cache/issues), grouped by
 milestone.
-
-Two issues need settling before building starts:
-
-- [#2](https://github.com/DamageLabs/seed-cache/issues/2): confirm the
-  assumptions in the PRD
-- [#3](https://github.com/DamageLabs/seed-cache/issues/3): close the remaining
-  gaps in the PRD
 
 ## What it will do
 
@@ -44,7 +40,8 @@ Two issues need settling before building starts:
 - React and Mantine front end
 - Node API
 - SQLite database
-- One container, with the database and backups on a mounted volume
+- Later, packaged as one container with the database and backups on a
+  mounted volume. For now it runs directly with Node.
 
 The app runs fully offline. It needs no cloud account, calls no outside API,
 and loads nothing from the internet. It has no logins: anyone on the house
@@ -52,19 +49,78 @@ network can use it.
 
 ## Build order
 
-| Phase | Covers |
-|---|---|
-| 1. Inventory and coverage | Varieties, lots, containers, the ledger, germination tests, coverage, rotation, export, and backups |
-| 2. Labels and phone entry | QR and plain-text labels, fast withdrawal on a phone, and the printed inventory |
-| 3. Planting and seed saving | Plantings, the planting calendar, lineage, and warnings |
-| 4. Two-site sync | Setting up the second house, and sync by file |
+| Phase                       | Covers                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1. Inventory and coverage   | Varieties, lots, containers, the ledger, germination tests, coverage, rotation, export, and backups |
+| 2. Labels and phone entry   | QR and plain-text labels, fast withdrawal on a phone, and the printed inventory                     |
+| 3. Planting and seed saving | Plantings, the planting calendar, lineage, and warnings                                             |
+| 4. Two-site sync            | Setting up the second house, and sync by file                                                       |
 
 Each phase has checks in the PRD that define when it is done.
 
 ## Running it
 
-Build and run instructions will be added with the project scaffold
-([#4](https://github.com/DamageLabs/seed-cache/issues/4)).
+You need Node 24 or later. From the project folder:
+
+```sh
+npm install
+npm run build
+npm start
+```
+
+Then open <http://localhost:3000>. To check that the app is up:
+
+```sh
+curl http://localhost:3000/api/health
+```
+
+### Keep the database on a local disk
+
+SQLite is not safe on a network share such as SMB or NFS, where it can
+corrupt the database. The database defaults to `data/` in the project folder.
+If the project folder is on a network share, set `DATA_DIR` to a folder on a
+local disk:
+
+```sh
+DATA_DIR=~/seed-cache-data npm start
+```
+
+## Development
+
+After `npm install`, run the API and the front end in two terminals:
+
+```sh
+npm run dev:server   # API on http://localhost:3000
+npm run dev:web      # front end on http://localhost:5173
+```
+
+The front end passes `/api` requests to the API.
+
+| Command             | What it does                         |
+| ------------------- | ------------------------------------ |
+| `npm test`          | Run all tests                        |
+| `npm run typecheck` | Check types                          |
+| `npm run check`     | Lint and check formatting with Biome |
+| `npm run format`    | Fix lint and formatting problems     |
+| `npm run build`     | Build the API and the front end      |
+| `npm start`         | Run the built app on port 3000       |
+
+The API reads these environment variables:
+
+| Variable   | Default                       | Purpose                               |
+| ---------- | ----------------------------- | ------------------------------------- |
+| `PORT`     | `3000`                        | Port the API listens on               |
+| `HOST`     | `0.0.0.0`                     | Address the API listens on            |
+| `DATA_DIR` | `data/` in the project folder | Folder that holds the database        |
+| `WEB_DIR`  | `web/dist`                    | Folder that holds the built front end |
+
+### Layout
+
+| Path                         | Contents                           |
+| ---------------------------- | ---------------------------------- |
+| `server/`                    | Node API (Fastify, SQLite)         |
+| `web/`                       | React and Mantine front end (Vite) |
+| `docs/`                      | Requirements                       |
 
 ## License
 
