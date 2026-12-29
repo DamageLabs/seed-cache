@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../db.js";
-import { nameField } from "../fields.js";
+import { nameField, optionalText } from "../fields.js";
 import { HttpError, parseBody, requireContext } from "../http.js";
 import { getLive, insertRow, listLive, type Row, softDelete, updateRow } from "../store.js";
 
@@ -13,6 +13,7 @@ interface CropRow {
   seeds_per_gram: number | null;
   fresh_germination_rate: number | null;
   storage_life_years: number | null;
+  default_species: string | null;
   isolation_distance_ft: number | null;
   min_plants_for_seed: number | null;
   sowing_method: string | null;
@@ -52,6 +53,8 @@ const cropFields = {
   seedsPerGram: optionalNumber("Seeds per gram", { above: 0, max: 100000 }),
   freshGerminationRate: optionalNumber("Fresh germination", { min: 0, max: 1 }),
   storageLifeYears: optionalNumber("Storage life", { above: 0, max: 100 }),
+  /** Offered as the species of a new variety. Null for crops that span several. */
+  defaultSpecies: optionalText("Species"),
   isolationDistanceFt: optionalNumber("Isolation distance", { min: 0, max: 100000 }),
   minPlantsForSeed: wholePlants,
   sowingMethod: z
@@ -85,6 +88,7 @@ function serializeCrop(row: CropRow) {
     seedsPerGram: row.seeds_per_gram,
     freshGerminationRate: row.fresh_germination_rate,
     storageLifeYears: row.storage_life_years,
+    defaultSpecies: row.default_species,
     isolationDistanceFt: row.isolation_distance_ft,
     minPlantsForSeed: row.min_plants_for_seed,
     sowingMethod: row.sowing_method,
@@ -107,6 +111,7 @@ function toColumns(input: CropInput): Row {
   set("seeds_per_gram", input.seedsPerGram);
   set("fresh_germination_rate", input.freshGerminationRate);
   set("storage_life_years", input.storageLifeYears);
+  set("default_species", input.defaultSpecies);
   set("isolation_distance_ft", input.isolationDistanceFt);
   set("min_plants_for_seed", input.minPlantsForSeed);
   set("sowing_method", input.sowingMethod);

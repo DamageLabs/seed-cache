@@ -10,6 +10,16 @@ export function nameField(label: string) {
     .max(100, `${label} must be 100 characters or fewer`);
 }
 
+/** Optional short text: trimmed, with an empty value stored as not known. */
+export function optionalText(label: string) {
+  return z
+    .string({ error: `${label} must be text` })
+    .trim()
+    .max(100, `${label} must be 100 characters or fewer`)
+    .transform((value) => (value === "" ? null : value))
+    .nullable();
+}
+
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 function isRealMonthDay(value: string): boolean {
