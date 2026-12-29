@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Db } from "../db.js";
 import { HttpError, parseBody } from "../http.js";
 import { getLocalSiteId, setLocalSiteId } from "../local-state.js";
+import { hasSampleData } from "../sample-data.js";
 import { insertRow, updateRow } from "../store.js";
 import { serializeSite, siteCreateSchema, siteRowById } from "./sites.js";
 
@@ -9,7 +10,7 @@ export function registerSetupRoutes(app: FastifyInstance, db: Db): void {
   /** Whether this install still needs its first site. */
   app.get("/api/setup", () => {
     const siteId = getLocalSiteId(db);
-    return { needsSetup: siteId === null, siteId };
+    return { needsSetup: siteId === null, siteId, hasSampleData: hasSampleData(db) };
   });
 
   /** First-run setup: create the first site and tie this install to it. */
