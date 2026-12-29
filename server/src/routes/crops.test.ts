@@ -29,6 +29,7 @@ const FULL = {
   seedsPerGram: 18,
   freshGerminationRate: 0.5,
   storageLifeYears: 2,
+  defaultSpecies: "Abelmoschus esculentus",
   isolationDistanceFt: 500,
   minPlantsForSeed: 10,
   sowingMethod: "direct",
@@ -68,6 +69,7 @@ describe("crops", () => {
     expect(created.body).toMatchObject({
       name: "Mystery green",
       plantsPerPerson: null,
+      defaultSpecies: null,
       seedsPerGram: null,
       freshGerminationRate: null,
       storageLifeYears: null,
@@ -94,6 +96,7 @@ describe("crops", () => {
     [{ name: "X", freshGerminationRate: 1.5 }, "freshGerminationRate", /no more than 1/],
     [{ name: "X", freshGerminationRate: -0.1 }, "freshGerminationRate", /0 or more/],
     [{ name: "X", storageLifeYears: 0 }, "storageLifeYears", /more than 0/],
+    [{ name: "X", defaultSpecies: 7 }, "defaultSpecies", /must be text/],
     [{ name: "X", isolationDistanceFt: -5 }, "isolationDistanceFt", /0 or more/],
     [{ name: "X", minPlantsForSeed: 0 }, "minPlantsForSeed", /whole number/],
     [{ name: "X", minPlantsForSeed: 2.5 }, "minPlantsForSeed", /whole number/],

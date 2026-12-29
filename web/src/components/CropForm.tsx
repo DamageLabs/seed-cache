@@ -36,6 +36,7 @@ interface CropFormValues {
   /** Storage life is entered as years and months; stored in years. */
   storageLifeYearsPart: Figure;
   storageLifeMonthsPart: Figure;
+  defaultSpecies: string;
   isolationDistanceFt: Figure;
   minPlantsForSeed: Figure;
   sowingMethod: SowingMethod | "";
@@ -58,6 +59,7 @@ function toFormValues(crop?: Crop): CropFormValues {
       crop?.freshGerminationRate == null ? "" : Math.round(crop.freshGerminationRate * 1000) / 10,
     storageLifeYearsPart: figure(life?.years),
     storageLifeMonthsPart: figure(life?.months),
+    defaultSpecies: crop?.defaultSpecies ?? "",
     isolationDistanceFt: figure(crop?.isolationDistanceFt),
     minPlantsForSeed: figure(crop?.minPlantsForSeed),
     sowingMethod: crop?.sowingMethod ?? "",
@@ -83,6 +85,7 @@ function toInput(values: CropFormValues): CropInput {
         ? null
         : Math.round(values.freshGerminationPercent * 10) / 1000,
     storageLifeYears,
+    defaultSpecies: values.defaultSpecies.trim() || null,
     isolationDistanceFt: orNull(values.isolationDistanceFt),
     minPlantsForSeed: orNull(values.minPlantsForSeed),
     sowingMethod: values.sowingMethod === "" ? null : values.sowingMethod,
@@ -173,6 +176,13 @@ export function CropForm({ initial, submitLabel, onSubmit, onCancel }: CropFormP
         </Fieldset>
 
         <Fieldset legend="Seed saving">
+          <TextInput
+            label="Species"
+            description="Filled in for new varieties of this crop. Leave blank if the crop spans several species."
+            maxLength={100}
+            mb="md"
+            {...form.getInputProps("defaultSpecies")}
+          />
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
             <NumberInput
               label="Isolation distance"

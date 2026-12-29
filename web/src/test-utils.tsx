@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { App } from "./App";
-import type { Crop, Location, Settings, Site } from "./api";
+import type { Crop, Location, LotSummary, Settings, Site, Variety } from "./api";
 
 export const DEFAULT_SETTINGS: Settings = {
   peopleCount: 1,
@@ -34,6 +34,7 @@ export const OKRA: Crop = {
   seedsPerGram: 18,
   freshGerminationRate: 0.5,
   storageLifeYears: 1.5833,
+  defaultSpecies: "Abelmoschus esculentus",
   isolationDistanceFt: 500,
   minPlantsForSeed: 10,
   sowingMethod: "direct",
@@ -42,10 +43,25 @@ export const OKRA: Crop = {
   fallSuitable: false,
 };
 
+export const CLEMSON: Variety = {
+  id: "variety-clemson",
+  cropId: "crop-okra",
+  cropName: "Okra",
+  name: "Clemson Spineless",
+  species: "Abelmoschus esculentus",
+  pollination: "open_pollinated",
+  daysToMaturity: 56,
+  spacingIn: 12,
+  lotCount: 0,
+};
+
 export interface FakeServer {
   sites: Site[];
   locations: Location[];
   crops: Crop[];
+  varieties: Variety[];
+  /** Lots by variety id, shown on the variety page. */
+  lots: Record<string, LotSummary[]>;
   settings: Settings;
   /** Every request made, as "METHOD /path", with its parsed body. */
   requests: { call: string; body: unknown }[];
@@ -63,7 +79,13 @@ const json = (status: number, body: unknown) => Response.json(body, { status });
  * fresh install.
  */
 export function fakeServer(
-  initial: { sites?: Site[]; locations?: Location[]; crops?: Crop[] } = {},
+  initial: {
+    sites?: Site[];
+    locations?: Location[];
+    crops?: Crop[];
+    varieties?: Variety[];
+    lots?: Record<string, LotSummary[]>;
+  } = {},
 ): FakeServer {
   let offline = false;
   let nextId = 1;
@@ -74,6 +96,8 @@ export function fakeServer(
     sites: structuredClone(initial.sites ?? []),
     locations: structuredClone(initial.locations ?? []),
     crops: structuredClone(initial.crops ?? []),
+    varieties: structuredClone(initial.varieties ?? []),
+    lots: structuredClone(initial.lots ?? {}),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
     failNext: (call, status, error, field) => failures.set(call, json(status, { error, field })),
@@ -81,6 +105,8 @@ export function fakeServer(
       offline = true;
     },
   };
+
+  const cropName = (cropId: string) => server.crops.find((crop) => crop.id === cropId)?.name ?? "";
 
   const handle = (method: string, path: string, body: Record<string, unknown>): Response => {
     const [, , resource, id] = path.split("/");
@@ -147,6 +173,32 @@ export function fakeServer(
       }
       case "DELETE /api/crops":
         server.crops = server.crops.filter((crop) => crop.id !== id);
+        return new Response(null, { status: 204 });
+      case "GET /api/varieties": {
+        if (!id) return json(200, server.varieties);
+        const variety = server.varieties.find((candidate) => candidate.id === id);
+        if (!variety) return json(404, { error: "That variety does not exist" });
+        return json(200, { ...variety, lots: server.lots[id] ?? [] });
+      }
+      case "POST /api/varieties": {
+        const variety = {
+          ...body,
+          id: `variety-${nextId++}`,
+          cropName: cropName(body.cropId as string),
+          lotCount: 0,
+        } as Variety;
+        server.varieties.push(variety);
+        return json(201, variety);
+      }
+      case "PATCH /api/varieties": {
+        const variety = server.varieties.find((candidate) => candidate.id === id);
+        if (!variety) return json(404, { error: "That variety does not exist" });
+        Object.assign(variety, body);
+        variety.cropName = cropName(variety.cropId);
+        return json(200, variety);
+      }
+      case "DELETE /api/varieties":
+        server.varieties = server.varieties.filter((variety) => variety.id !== id);
         return new Response(null, { status: 204 });
       case "GET /api/settings":
         return json(200, server.settings);

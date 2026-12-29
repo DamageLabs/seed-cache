@@ -93,8 +93,8 @@ extension or government source had the figure.
 ## The figures
 
 Each value is followed by its source id. Storage life shows the stored value,
-then the source and the years it published. Species is not stored on the crop;
-it is listed here because varieties need it.
+then the source and the years it published. Species is stored on the crop as the default for new varieties, except where
+a crop spans several species (shown as "spp.").
 
 | Crop | Species | Plants per person | Seeds per gram | Fresh germination | Storage life | Isolation (ft) | Minimum plants | Sowing | Spring offset (weeks) | Weeks indoors | Fall | Planting sources |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

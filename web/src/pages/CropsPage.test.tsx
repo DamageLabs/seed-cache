@@ -11,6 +11,7 @@ const BLANK_CROP: Crop = {
   seedsPerGram: null,
   freshGerminationRate: null,
   storageLifeYears: null,
+  defaultSpecies: null,
   isolationDistanceFt: null,
   minPlantsForSeed: null,
   sowingMethod: null,
@@ -58,6 +59,7 @@ describe("crops", () => {
     const form = within(await dialog());
     await user.type(form.getByLabelText(/^Name/), "Sorghum");
     await user.type(form.getByLabelText(/^Fresh germination/), "85");
+    await user.type(form.getByLabelText(/^Species/), "Sorghum bicolor");
     await user.selectOptions(form.getByLabelText(/^Sowing method/), "Direct sown");
     await user.click(form.getByLabelText("Suitable for a fall planting"));
     await user.click(form.getByRole("button", { name: "Add crop" }));
@@ -72,6 +74,7 @@ describe("crops", () => {
         seedsPerGram: null,
         freshGerminationRate: 0.85,
         storageLifeYears: null,
+        defaultSpecies: "Sorghum bicolor",
         isolationDistanceFt: null,
         minPlantsForSeed: null,
         sowingMethod: "direct",

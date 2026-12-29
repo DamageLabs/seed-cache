@@ -10,6 +10,7 @@ interface Crop {
   seeds_per_gram: number | null;
   fresh_germination_rate: number | null;
   storage_life_years: number | null;
+  default_species: string | null;
   isolation_distance_ft: number | null;
   min_plants_for_seed: number | null;
   sowing_method: string | null;
@@ -83,6 +84,14 @@ describe("starter crops", () => {
   it("leaves a planting target blank only where none is published", () => {
     const blank = crops.filter((c) => c.plants_per_person === null).map((c) => c.name);
     expect(blank).toEqual(["Arugula", "Cilantro", "Fava bean", "Gourd", "Sunflower", "Tomatillo"]);
+  });
+
+  it("gives a default species to every crop that has a single one", () => {
+    const none = crops.filter((c) => c.default_species === null).map((c) => c.name);
+    expect(none).toEqual(["Pepper (hot)", "Pumpkin", "Squash (winter)"]);
+    expect(crop("Okra").default_species).toBe("Abelmoschus esculentus");
+    expect(crop("Squash (summer)").default_species).toBe("Cucurbita pepo");
+    expect(crop("Lettuce (leaf)").default_species).toBe("Lactuca sativa");
   });
 
   it("matches the documented figures for a sample crop", () => {
