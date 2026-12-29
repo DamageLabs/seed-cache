@@ -18,7 +18,10 @@
     "test": "npm run test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "check": "biome check .",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "sample:add": "npm run sample --workspace @seed-cache/server -- add",
+    "sample:remove": "npm run sample --workspace @seed-cache/server -- remove",
+    "sample:status": "npm run sample --workspace @seed-cache/server -- status"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12"
