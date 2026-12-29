@@ -114,6 +114,32 @@ The API reads these environment variables:
 | `DATA_DIR` | `data/` in the project folder | Folder that holds the database        |
 | `WEB_DIR`  | `web/dist`                    | Folder that holds the built front end |
 
+### Sample data
+
+To try the app with something in it, load an example inventory of 19 seed
+lots across 17 varieties:
+
+```sh
+DATA_DIR=~/seed-cache-data npm run sample:add
+```
+
+Use the same `DATA_DIR` the app runs with; the command prints the database it
+changed. The app can be running at the time. Every other site gets a further
+8 lots under its own code, so both houses have something in them. Sample lots
+are stored at each site's own locations, and sample locations are added for
+any storage type a site lacks.
+
+To take it out again, use **Remove sample data** on the Inventory page, or:
+
+```sh
+DATA_DIR=~/seed-cache-data npm run sample:remove
+```
+
+Removal deletes the sample lots and varieties and anything recorded against
+them, and leaves your own records alone. It stops, changing nothing, if one of
+your own lots uses a sample variety or location. `npm run sample:status` says
+whether sample data is loaded.
+
 ### Layout
 
 | Path                         | Contents                           |
