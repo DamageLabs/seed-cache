@@ -31,3 +31,18 @@ export const STORAGE_LABELS: Record<StorageType, string> = {
   fridge: "Fridge",
   freezer: "Freezer",
 };
+
+/** A length of time stored in years, split into whole years and months. */
+export function toYearsAndMonths(years: number): { years: number; months: number } {
+  const total = Math.round(years * 12);
+  return { years: Math.floor(total / 12), months: total % 12 };
+}
+
+/** "3 yr 2 mo", "2 yr" or "10 mo". */
+export function formatYearsAndMonths(value: number): string {
+  const { years, months } = toYearsAndMonths(value);
+  const parts = [];
+  if (years > 0) parts.push(`${years} yr`);
+  if (months > 0 || years === 0) parts.push(`${months} mo`);
+  return parts.join(" ");
+}
