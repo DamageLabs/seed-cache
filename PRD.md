@@ -42,6 +42,9 @@ Every table has these columns from day one, so sync needs no rework later:
 | `deleted_at` | Set instead of deleting the row |
 | `updated_site_id` | The site that last changed the row |
 
+Each install also records which site it belongs to. That record is kept
+outside these tables and is never exported or synced.
+
 ### Reference and setup
 
 | Entity | Key fields |
@@ -50,7 +53,7 @@ Every table has these columns from day one, so sync needs no rework later:
 | **Location** | Site, name, storage type (room, fridge, freezer) |
 | **Bed** | Site, name |
 | **Setting** | Key and value: number of people, report thresholds, storage multipliers |
-| **Crop** | Name, plants per person per year, seeds sown per established plant, seeds per gram, fresh germination rate, storage life in years at room temperature, isolation distance, minimum plants for seed saving, sowing method (direct or transplant), spring sowing offset in weeks from last frost, suitable for fall |
+| **Crop** | Name, plants per person per year, seeds sown per established plant, seeds per gram, fresh germination rate, storage life in years at room temperature, isolation distance, minimum plants for seed saving, sowing method (direct or transplant), spring planting-out offset in weeks from last frost, weeks grown indoors before planting out, suitable for fall |
 | **Variety** | Crop, name, species, open-pollinated or hybrid, days to maturity, spacing |
 
 The app ships with a starter table of common crops. Every figure in it is a
@@ -63,7 +66,7 @@ default the user can edit.
 | **Lot** | Variety, lot code, source type (bought, traded, saved), source name, harvest year, unit (grams or seeds), seeds per gram, number of plants the seed was saved from |
 | **Lot parent** | Lot, parent lot. A lot can have several parents. |
 | **Container** | Lot, container code, location, seal date, desiccant date |
-| **Transaction** | Container, change in quantity, reason, date, note, and optional links to a planting, a germination test, or a paired transfer |
+| **Transaction** | Container, change in quantity, reason, date, note, and an optional link to a paired transfer |
 | **Germination test** | Lot, container the seeds came from, date, seeds tested, seeds sprouted |
 | **Planting** | Lot, container, bed, date, season (spring or fall), quantity sown, plants established, yield and its unit, failure cause |
 
@@ -71,25 +74,39 @@ default the user can edit.
 
 - **Keep lots separate.** 2024 and 2026 okra are the same variety, but they
   age differently.
-- **The ledger is the only source of quantity.** A container's quantity is the
-  sum of its transactions, and a lot's quantity is the sum of its containers.
-  Neither is stored.
+- **Quantity is always worked out, never stored.** A container's quantity is
+  the sum of its transactions, less the seed used by its plantings and
+  germination tests. A lot's quantity is the sum of its containers.
 - **Transactions are never edited or deleted.** A mistake is fixed with a new
-  correction entry. Reasons are: initial, sown, germination test, given away,
-  received, transfer, discarded, and correction.
+  correction entry. Reasons are: initial, sown, given away, received,
+  transfer, discarded, and correction.
+- **Plantings and germination tests deduct their own seed.** They write no
+  transaction. Editing the amount changes the deduction, and removing the
+  record ends it. This stays correct when both houses change or remove the
+  same record while apart. The "sown" reason is for a quick withdrawal with
+  no planting record.
+- **Transfers stay within a lot.** A transfer is a pair of entries that moves
+  seed between two containers of the same lot.
+- **Empty lots and containers stay on record.** A container at zero is marked
+  empty and hidden from the default inventory view. A lot with no seed is
+  left out of coverage, the rotation lists, and the planting calendar.
 - **Each lot has one unit.** It is set to grams or seeds when the lot is
   created, and every transaction on that lot uses it. Seed counts are worked
   out when needed from seeds per gram, taken from the lot, or from the crop if
-  the lot has none. Correcting seeds per gram then corrects every count.
-- **Sowing and testing write to the ledger.** Saving a planting or a
-  germination test adds the matching withdrawal. Removing one adds a reversing
-  entry.
+  the lot has none. Correcting seeds per gram then corrects every count. A
+  germination test counts seeds, so on a gram lot its deduction is converted
+  to grams the same way.
+- **Harvest year is required.** For bought seed, use the year before the
+  packed-for year on the packet, or the year it was acquired if the packet
+  has none.
 - **Use species, not just crop name.** Squash varieties cross within a
   species, so the app needs it to warn you.
 - **Codes are short and readable.** A lot code is the site letter, two-digit
   harvest year, and a running number, such as `A24-007`. A container code adds
-  the creating site and a number, such as `A24-007-B2`. The site letter keeps
-  codes unique when both houses create records while apart.
+  the creating site and a number, such as `A24-007-B2`. The lot number counts
+  up within each site and harvest year. The container number counts up within
+  each lot and creating site. The site letter keeps codes unique when both
+  houses create records while apart.
 
 ## Calculations
 
@@ -111,6 +128,9 @@ its storage life. This is a rough straight-line model. It lives in one
 function so it can be replaced, and the app always shows whether a figure is
 tested or estimated.
 
+A lot's estimate is the average of its containers' estimates, weighted by the
+quantity in each.
+
 ### Coverage
 
 - **Viable seed** per container is the seed count multiplied by estimated
@@ -128,7 +148,7 @@ The thresholds are settings, with these defaults:
 
 | List | A lot appears when |
 |---|---|
-| **Plant first** | It is the oldest lot of its variety by effective age, or its estimate is below 70% |
+| **Plant first** | Its variety has more than one lot with seed and it has the earliest harvest year, or its estimate is below 70% |
 | **Test** | It is over a year old with no test in the last 24 months |
 | **Replace** | Its estimate or latest test is below 50% |
 
@@ -143,9 +163,14 @@ The thresholds are settings, with these defaults:
    - another variety of the same species was planted at the same site in the
      same year and season. The warning shows the crop's isolation distance and
      leaves the judgment to the user.
-4. **Schedule planting:** For each site, list sowing dates for varieties in
-   stock. Spring dates are the last frost plus the crop's offset. Fall dates
-   are the first frost minus days to maturity minus 14 days.
+4. **Schedule planting:** For each site, list planting dates for varieties in
+   stock.
+   - The spring planting-out date is the last frost plus the crop's offset.
+   - The fall planting-out date is the first frost minus days to maturity
+     minus 14 days.
+   - Direct-sown crops are sown on the planting-out date. Transplanted crops
+     are sown indoors earlier, by the crop's weeks grown indoors, and the
+     calendar shows both dates.
 5. **Track locations:** Show what each house holds, and flag any crop whose
    viable seed is all at one site.
 6. **Learn from results:** Once a crop has three or more plantings with
@@ -169,6 +194,15 @@ The thresholds are settings, with these defaults:
   variety, year, lot code, and container code in plain text on every label.
 - **Open data:** Offer CSV export per table and one JSON export of
   everything.
+- **Bulk import:** Load an existing collection from one CSV file, with one
+  row per container: variety, crop, species, open-pollinated or hybrid,
+  source, harvest year, unit, quantity, location, and an optional germination
+  test. Rows that share a variety, harvest year, and source become one lot.
+  Missing varieties are created; the crop and location must already exist.
+  The user sees a preview with any row errors, and nothing is saved until
+  every row is valid. A blank template can be downloaded.
+- **Tooling:** TypeScript for the front end and the API, Vitest for tests,
+  and plain SQL migration files run in order at startup.
 - **Backups:** Copy the database once a day and before every sync import.
   Keep the last 30 copies.
 
@@ -197,7 +231,7 @@ Each phase is done when its checks pass.
 
 Sites, locations, settings, crops, varieties, lots, containers, the ledger,
 germination tests, estimated germination, coverage, the rotation list, the
-location report, export, and backups.
+location report, bulk import, export, and backups.
 
 - A new lot with two containers shows the correct lot and container totals,
   with no quantity stored outside the ledger.
@@ -210,6 +244,10 @@ location report, export, and backups.
 - Each rotation list shows a lot built to meet its rule and omits one that
   does not.
 - A crop held at one site only is flagged.
+- Removing a germination test returns its seeds to the container.
+- An emptied lot drops out of coverage and the rotation lists.
+- A CSV file with one bad row is refused with that row named, and the
+  corrected file creates the expected lots, containers, and totals.
 - The JSON export, loaded into an empty install, reproduces every total.
 - A backup file appears after a day's run, and the 31st copy removes the
   oldest.
@@ -233,9 +271,10 @@ inventory.
 Beds, plantings, the planting calendar, lineage, warnings, and learning from
 results.
 
-- Saving a planting deducts the sown quantity from its container.
+- Saving a planting deducts the sown quantity from its container, and
+  changing or removing it adjusts the container to match.
 - The calendar shows spring and fall dates that match the formulas for a
-  site's frost dates.
+  site's frost dates, with an indoor sowing date for transplanted crops.
 - A saved lot shows its parents, and each of the three warnings fires on data
   built to trigger it.
 - After three plantings with results, coverage uses the user's own figure and
@@ -252,23 +291,35 @@ Setting up the second site, sync export, and sync import.
   directions leaves both with identical data and no clashing codes.
 - A record edited at both sites keeps the later edit, and the summary lists
   it.
+- A planting or germination test removed at both sites leaves the same,
+  correct quantity at both.
+- New lots at the second install carry its own site letter.
 - Importing the same file a second time reports no changes.
 - A backup exists from just before each import.
 
-## Assumptions to confirm
+## Decisions
 
-These were chosen to make the document buildable. Change any that are wrong
-before phase 1 starts.
+These were confirmed on 29 December 2026.
 
 1. Lots are tracked in grams or seeds, chosen per lot.
-2. The storage multipliers of 1, 2, and 4, and the straight-line ageing model.
-3. The rotation thresholds of 70%, 50%, and 24 months.
-4. The expected size and the number of people entering data.
+2. Germination ageing uses the straight-line model, with storage multipliers
+   of 1, 2, and 4 as starting defaults.
+3. The rotation thresholds start at 70%, 50%, and 24 months.
+4. The expected size and the number of people entering data are as stated
+   under Scope.
 5. No logins: anyone on the house network can change records.
-6. Both houses can publish `seedcache.local`, and the phones in use can open
-   it. Check this on the real phones early in phase 2.
-7. Labels default to 30 per sheet on US Letter paper, with the size
+6. Labels default to 30 per sheet on US Letter paper, with the size
    adjustable.
-8. Sync trusts each laptop's clock. A clock that is badly wrong can make an
+7. Sync trusts each laptop's clock. A clock that is badly wrong can make an
    older edit win.
-9. The number of people is one figure for both houses together.
+8. The number of people is one figure for both houses together.
+9. Bulk CSV import is part of phase 1.
+10. The app is written in TypeScript, tested with Vitest, and migrated with
+    plain SQL files.
+
+The multipliers and thresholds in 2 and 3 are settings the user can change.
+
+## Still to verify
+
+- Both houses can publish `seedcache.local`, and the phones in use can open
+  it. Check this on the real phones before any labels are printed.
