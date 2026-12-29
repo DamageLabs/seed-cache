@@ -49,6 +49,28 @@ export interface Settings {
   storageMultiplierFreezer: number;
 }
 
+export type SowingMethod = "direct" | "transplant";
+
+/** Per-crop defaults. A null figure is one that is not known. */
+export interface Crop {
+  id: string;
+  name: string;
+  plantsPerPerson: number | null;
+  seedsPerPlant: number | null;
+  seedsPerGram: number | null;
+  /** From 0 to 1. */
+  freshGerminationRate: number | null;
+  storageLifeYears: number | null;
+  isolationDistanceFt: number | null;
+  minPlantsForSeed: number | null;
+  sowingMethod: SowingMethod | null;
+  springOffsetWeeks: number | null;
+  weeksIndoors: number;
+  fallSuitable: boolean;
+}
+
+export type CropInput = Omit<Crop, "id">;
+
 /** A failed request, with a message written for the user. */
 export class ApiError extends Error {
   constructor(
@@ -105,6 +127,12 @@ export const api = {
   updateLocation: (id: string, changes: LocationChanges) =>
     request<Location>("PATCH", `/api/locations/${id}`, changes),
   removeLocation: (id: string) => request<void>("DELETE", `/api/locations/${id}`),
+
+  crops: () => request<Crop[]>("GET", "/api/crops"),
+  addCrop: (crop: CropInput) => request<Crop>("POST", "/api/crops", crop),
+  updateCrop: (id: string, changes: CropInput) =>
+    request<Crop>("PATCH", `/api/crops/${id}`, changes),
+  removeCrop: (id: string) => request<void>("DELETE", `/api/crops/${id}`),
 
   settings: () => request<Settings>("GET", "/api/settings"),
   updateSettings: (changes: Partial<Settings>) =>

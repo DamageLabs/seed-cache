@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { AcornLogo } from "./components/AcornLogo";
+import { CropsPage } from "./pages/CropsPage";
 import { HomePage } from "./pages/HomePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
@@ -22,6 +23,7 @@ import { useSetupStatus } from "./queries";
 
 const PAGES = [
   { path: "/", label: "Inventory" },
+  { path: "/crops", label: "Crops" },
   { path: "/sites", label: "Sites and locations" },
   { path: "/settings", label: "Settings" },
 ];
@@ -105,6 +107,7 @@ function Shell() {
         <Container size="md" px={0} ml={0}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/crops" element={<CropsPage />} />
             <Route path="/sites" element={<SitesPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route

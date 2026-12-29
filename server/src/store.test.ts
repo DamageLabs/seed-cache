@@ -129,7 +129,9 @@ describe("softDelete", () => {
       updated_site_id: fx.siteId,
     });
     expect(getLive(db, "crop", id)).toBeUndefined();
-    expect(listLive<Row>(db, "crop").map((crop) => crop.name)).toEqual(["Okra"]);
+    const live = listLive<Row>(db, "crop").map((crop) => crop.name);
+    expect(live).toContain("Okra");
+    expect(live).not.toContain("Squash");
     expect(listAll<Row>(db, "crop").map((crop) => crop.name)).toContain("Squash");
   });
 

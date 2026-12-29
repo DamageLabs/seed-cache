@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { App } from "./App";
-import type { Location, Settings, Site } from "./api";
+import type { Crop, Location, Settings, Site } from "./api";
 
 export const DEFAULT_SETTINGS: Settings = {
   peopleCount: 1,
@@ -26,9 +26,26 @@ export const HOME: Site = {
   isThisInstall: true,
 };
 
+export const OKRA: Crop = {
+  id: "crop-okra",
+  name: "Okra",
+  plantsPerPerson: 6,
+  seedsPerPlant: 2,
+  seedsPerGram: 18,
+  freshGerminationRate: 0.5,
+  storageLifeYears: 1.5833,
+  isolationDistanceFt: 500,
+  minPlantsForSeed: 10,
+  sowingMethod: "direct",
+  springOffsetWeeks: 2,
+  weeksIndoors: 0,
+  fallSuitable: false,
+};
+
 export interface FakeServer {
   sites: Site[];
   locations: Location[];
+  crops: Crop[];
   settings: Settings;
   /** Every request made, as "METHOD /path", with its parsed body. */
   requests: { call: string; body: unknown }[];
@@ -45,7 +62,9 @@ const json = (status: number, body: unknown) => Response.json(body, { status });
  * real pages and requests. Starts already set up with `sites`; pass none for a
  * fresh install.
  */
-export function fakeServer(initial: { sites?: Site[]; locations?: Location[] } = {}): FakeServer {
+export function fakeServer(
+  initial: { sites?: Site[]; locations?: Location[]; crops?: Crop[] } = {},
+): FakeServer {
   let offline = false;
   let nextId = 1;
   const failures = new Map<string, Response>();
@@ -54,6 +73,7 @@ export function fakeServer(initial: { sites?: Site[]; locations?: Location[] } =
     // Copies, so a test that edits a site cannot change the shared fixtures.
     sites: structuredClone(initial.sites ?? []),
     locations: structuredClone(initial.locations ?? []),
+    crops: structuredClone(initial.crops ?? []),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
     failNext: (call, status, error, field) => failures.set(call, json(status, { error, field })),
@@ -111,6 +131,22 @@ export function fakeServer(initial: { sites?: Site[]; locations?: Location[] } =
       }
       case "DELETE /api/locations":
         server.locations = server.locations.filter((location) => location.id !== id);
+        return new Response(null, { status: 204 });
+      case "GET /api/crops":
+        return json(200, server.crops);
+      case "POST /api/crops": {
+        const crop = { ...body, id: `crop-${nextId++}` } as Crop;
+        server.crops.push(crop);
+        return json(201, crop);
+      }
+      case "PATCH /api/crops": {
+        const crop = server.crops.find((candidate) => candidate.id === id);
+        if (!crop) return json(404, { error: "That crop does not exist" });
+        Object.assign(crop, body);
+        return json(200, crop);
+      }
+      case "DELETE /api/crops":
+        server.crops = server.crops.filter((crop) => crop.id !== id);
         return new Response(null, { status: 204 });
       case "GET /api/settings":
         return json(200, server.settings);

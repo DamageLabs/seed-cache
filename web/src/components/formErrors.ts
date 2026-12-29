@@ -9,11 +9,16 @@ import { ApiError } from "../api";
 export function applyServerError<T extends object>(
   form: UseFormReturnType<T>,
   error: unknown,
+  /** Server field names that differ from the form's, mapped to the form's. */
+  renamed: Record<string, string> = {},
 ): string | null {
   const message = error instanceof Error ? error.message : "Something went wrong. Try again.";
-  if (error instanceof ApiError && error.field && error.field in form.getValues()) {
-    form.setFieldError(error.field as never, message);
-    return null;
+  if (error instanceof ApiError && error.field) {
+    const field = renamed[error.field] ?? error.field;
+    if (field in form.getValues()) {
+      form.setFieldError(field as never, message);
+      return null;
+    }
   }
   return message;
 }
