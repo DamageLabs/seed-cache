@@ -5,6 +5,7 @@ import type { Db } from "../db.js";
 import { dateField, optionalText, today } from "../fields.js";
 import {
   estimateGermination,
+  type GerminationBasis,
   multiplierFor,
   type StorageMultipliers,
   weightedRate,
@@ -262,7 +263,11 @@ function serializeLot(
     plantsSavedFrom: lot.plants_saved_from,
     germinationRate,
     /** Whether the estimate starts from a test of this lot or from the crop's figure. */
-    germinationBasis: latest ? "tested" : germinationRate === null ? null : "estimated",
+    germinationBasis: (latest
+      ? "tested"
+      : germinationRate === null
+        ? null
+        : "estimated") as GerminationBasis | null,
     lastTestedOn: latest?.testedOn ?? null,
     /** What the latest test found, before any ageing since. */
     lastTestRate: latest?.rate ?? null,
@@ -282,7 +287,7 @@ interface Ageing {
 
 const ageingNow = (db: Db): Ageing => ({ settings: getSettings(db), on: today() });
 
-function readLots(db: Db) {
+export function readLots(db: Db) {
   const ageing = ageingNow(db);
   const lots = db.prepare(SELECT_LOTS).all() as LotRow[];
   const containers = db.prepare(SELECT_CONTAINERS).all() as ContainerRow[];

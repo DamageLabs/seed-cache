@@ -282,6 +282,36 @@ export interface NewLot extends LotChanges {
   containers: NewContainer[];
 }
 
+/** One crop's line in the coverage report. */
+export interface CropCoverage {
+  cropId: string;
+  cropName: string;
+  plantsPerPerson: number | null;
+  seedsPerPlant: number | null;
+  /** Seeds to sow each year. Null when the crop has no planting target. */
+  yearlyNeed: number | null;
+  /** Lots with seed in them. */
+  lotCount: number;
+  seedCount: number;
+  /** Seed count times estimated germination. */
+  viableSeeds: number;
+  testedViableSeeds: number;
+  estimatedViableSeeds: number;
+  /** Tested viable seed as a share of all viable seed. Null when there is none. */
+  testedShare: number | null;
+  /** Null when the crop has no planting target. */
+  yearsOfSupply: number | null;
+  /** Lots with seed that could not be counted: no seeds per gram, or no rate. */
+  uncountedLots: number;
+}
+
+export interface CoverageReport {
+  peopleCount: number;
+  /** Germination is estimated for this date. */
+  asOf: string;
+  crops: CropCoverage[];
+}
+
 /** A failed request, with a message written for the user. */
 export class ApiError extends Error {
   constructor(
@@ -378,6 +408,8 @@ export const api = {
   updateGerminationTest: (id: string, changes: GerminationTestChanges) =>
     request<Lot>("PATCH", `/api/germination-tests/${id}`, changes),
   removeGerminationTest: (id: string) => request<void>("DELETE", `/api/germination-tests/${id}`),
+
+  coverage: () => request<CoverageReport>("GET", "/api/reports/coverage"),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 

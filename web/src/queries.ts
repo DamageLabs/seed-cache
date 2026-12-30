@@ -26,6 +26,7 @@ const keys = {
   varieties: ["varieties"],
   lots: ["lots"],
   containers: ["containers"],
+  coverage: ["reports", "coverage"],
 } as const;
 
 export const useHealth = () =>
@@ -213,6 +214,13 @@ export const useUpdateGerminationTest = () =>
     api.updateGerminationTest(id, changes),
   );
 export const useRemoveGerminationTest = () => useLotMutation(api.removeGerminationTest);
+
+/**
+ * Coverage rests on lots, crops and settings, so it is read fresh each time
+ * the report is opened instead of being kept in step with all three.
+ */
+export const useCoverage = () =>
+  useQuery({ queryKey: keys.coverage, queryFn: api.coverage, gcTime: 0 });
 
 /** Sample data spans varieties, lots and locations, so everything is read again. */
 export function useRemoveSampleData() {

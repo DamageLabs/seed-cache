@@ -79,6 +79,23 @@ export function formatPercent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }
 
+const oneDecimal = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** A count of seeds: "1,250 seeds" or "1 seed". */
+export function formatSeeds(count: number): string {
+  return `${wholeNumber.format(count)} ${count === 1 ? "seed" : "seeds"}`;
+}
+
+/** Years of supply: "6.3 years" up to ten, whole years beyond. */
+export function formatYears(years: number): string {
+  if (years >= 10) return `${wholeNumber.format(years)} years`;
+  const shown = oneDecimal.format(years);
+  return `${shown} ${shown === "1.0" ? "year" : "years"}`;
+}
+
 /**
  * Today's germination rate, always with what it rests on: "82% tested" when
  * it starts from a test of the lot, "60% estimated" when it starts from the
