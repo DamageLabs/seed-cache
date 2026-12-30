@@ -127,6 +127,21 @@ export interface Container {
   isEmpty: boolean;
 }
 
+/** A germination test. It deducts its own seeds from the container they came from. */
+export interface GerminationTest {
+  id: string;
+  createdAt: string;
+  containerId: string;
+  containerCode: string;
+  testedOn: string;
+  seedsTested: number;
+  seedsSprouted: number;
+  /** Sprouted over tested, from 0 to 1. */
+  rate: number;
+  /** What the test took, in the lot's unit. Null on a gram lot with no seeds per gram. */
+  deduction: number | null;
+}
+
 export interface Lot {
   id: string;
   code: string;
@@ -140,22 +155,42 @@ export interface Lot {
   unit: Unit;
   /** The lot's own figure. Null means the crop's is used. */
   seedsPerGram: number | null;
+  /** The figure counts are worked out with: the lot's, or else the crop's. */
+  seedsPerGramUsed: number | null;
   plantsSavedFrom: number | null;
+  /** From the latest test, or else the crop's fresh rate. Null when neither is known. */
+  germinationRate: number | null;
+  germinationBasis: "tested" | "estimated" | null;
+  lastTestedOn: string | null;
+  /** Newest first. */
+  germinationTests: GerminationTest[];
   quantity: number;
   seedCount: number | null;
   isEmpty: boolean;
   containers: Container[];
 }
 
+export interface NewGerminationTest {
+  containerId: string;
+  testedOn: string;
+  seedsTested: number;
+  seedsSprouted: number;
+}
+
+export type GerminationTestChanges = Omit<NewGerminationTest, "containerId">;
+
 export type WithdrawalReason = "sown" | "given_away" | "discarded";
 export type LedgerReason = WithdrawalReason | "initial" | "received" | "transfer" | "correction";
 
-/** One line of a container's history. Plantings and tests will join these as their own kinds. */
+/**
+ * One line of a container's history: a ledger entry or a germination test.
+ * Plantings will join these as their own kind.
+ */
 export interface HistoryEntry {
-  kind: "transaction";
+  kind: "transaction" | "germination_test";
   id: string;
   occurredOn: string;
-  reason: LedgerReason;
+  reason: LedgerReason | "germination_test";
   /** In the lot's unit; negative when seed left the container. */
   quantityChange: number;
   /** What the container held after this entry. */
@@ -164,6 +199,9 @@ export interface HistoryEntry {
   /** For a transfer, the container at the other end. */
   otherContainerId: string | null;
   otherContainerCode: string | null;
+  /** For a germination test, its result. */
+  seedsTested: number | null;
+  seedsSprouted: number | null;
 }
 
 /** A container with its lot, its history, and where a transfer could go. */
@@ -325,6 +363,12 @@ export const api = {
     request<ContainerDetail>("POST", `/api/containers/${id}/transfers`, entry),
   correct: (id: string, entry: Correction) =>
     request<ContainerDetail>("POST", `/api/containers/${id}/corrections`, entry),
+
+  addGerminationTest: (lotId: string, test: NewGerminationTest) =>
+    request<Lot>("POST", `/api/lots/${lotId}/germination-tests`, test),
+  updateGerminationTest: (id: string, changes: GerminationTestChanges) =>
+    request<Lot>("PATCH", `/api/germination-tests/${id}`, changes),
+  removeGerminationTest: (id: string) => request<void>("DELETE", `/api/germination-tests/${id}`),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 

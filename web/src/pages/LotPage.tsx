@@ -13,19 +13,23 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ApiError, type Container } from "../api";
+import { ApiError, type Container, type GerminationTest } from "../api";
 import { ConfirmRemove } from "../components/ConfirmRemove";
 import { ContainerForm } from "../components/ContainerForm";
+import { GerminationTestForm } from "../components/GerminationTestForm";
 import { LotForm } from "../components/LotForm";
-import { formatDate, formatQuantity, SOURCE_LABELS } from "../format";
+import { formatAmount, formatDate, formatPercent, formatQuantity, SOURCE_LABELS } from "../format";
 import {
   useAddContainer,
+  useAddGerminationTest,
   useLocations,
   useLot,
   useRemoveContainer,
+  useRemoveGerminationTest,
   useRemoveLot,
   useSites,
   useUpdateContainer,
+  useUpdateGerminationTest,
   useUpdateLot,
   useVarieties,
 } from "../queries";
@@ -36,6 +40,9 @@ type Dialog =
   | { kind: "addContainer" }
   | { kind: "editContainer"; container: Container }
   | { kind: "removeContainer"; container: Container }
+  | { kind: "addTest" }
+  | { kind: "editTest"; test: GerminationTest }
+  | { kind: "removeTest"; test: GerminationTest }
   | null;
 
 const BLANK = "—";
@@ -65,6 +72,9 @@ export function LotPage() {
   const addContainer = useAddContainer();
   const updateContainer = useUpdateContainer();
   const removeContainer = useRemoveContainer();
+  const addTest = useAddGerminationTest();
+  const updateTest = useUpdateGerminationTest();
+  const removeTest = useRemoveGerminationTest();
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
 
@@ -95,6 +105,14 @@ export function LotPage() {
     [data.sourceType && SOURCE_LABELS[data.sourceType], data.sourceName]
       .filter(Boolean)
       .join(": ") || BLANK;
+  const hasSeed = data.containers.some((container) => !container.isEmpty);
+  // Tested says when; an estimate is only the crop's figure for fresh seed.
+  const germination =
+    data.germinationRate === null
+      ? "Not known"
+      : data.germinationBasis === "tested"
+        ? `${formatPercent(data.germinationRate)} tested ${formatDate(data.lastTestedOn)}`
+        : `${formatPercent(data.germinationRate)} estimated`;
 
   return (
     <Stack>
@@ -127,6 +145,7 @@ export function LotPage() {
         <Fact label="Total">
           {data.isEmpty ? "Empty" : formatQuantity(data.quantity, data.unit, data.seedCount)}
         </Fact>
+        <Fact label="Germination">{germination}</Fact>
         <Fact label="Harvest year">{data.harvestYear}</Fact>
         <Fact label="Source">{source}</Fact>
         <Fact label="Measured in">{data.unit === "grams" ? "Grams" : "Seeds"}</Fact>
@@ -210,6 +229,135 @@ export function LotPage() {
         </Table.ScrollContainer>
       )}
 
+      <Group justify="space-between" mt="md">
+        <Title order={3}>Germination tests</Title>
+        <Button
+          variant="default"
+          onClick={() => setDialog({ kind: "addTest" })}
+          disabled={!hasSeed}
+        >
+          Record a test
+        </Button>
+      </Group>
+      {data.germinationTests.length === 0 ? (
+        <Text c="dimmed">
+          {data.germinationBasis === "estimated"
+            ? "This lot has not been tested. Its rate is the crop's figure for fresh seed."
+            : "This lot has not been tested."}
+        </Text>
+      ) : (
+        <Table.ScrollContainer minWidth={640}>
+          <Table verticalSpacing="xs" striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Tested on</Table.Th>
+                <Table.Th>Container</Table.Th>
+                <Table.Th ta="right">Sprouted</Table.Th>
+                <Table.Th ta="right">Rate</Table.Th>
+                <Table.Th ta="right">Seed used</Table.Th>
+                <Table.Th aria-label="Actions" />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {data.germinationTests.map((test) => {
+                const label = `test of ${formatDate(test.testedOn)}`;
+                return (
+                  <Table.Tr key={test.id}>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      {formatDate(test.testedOn)}
+                    </Table.Td>
+                    <Table.Td ff="monospace">
+                      <Anchor component={Link} to={`/containers/${test.containerId}`} inherit>
+                        {test.containerCode}
+                      </Anchor>
+                    </Table.Td>
+                    <Table.Td ta="right">
+                      {test.seedsSprouted} of {test.seedsTested}
+                    </Table.Td>
+                    <Table.Td ta="right" fw={600}>
+                      {formatPercent(test.rate)}
+                    </Table.Td>
+                    <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>
+                      {test.deduction === null
+                        ? "Not known"
+                        : formatAmount(test.deduction, data.unit)}
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs" justify="flex-end" wrap="nowrap">
+                        <Button
+                          variant="subtle"
+                          size="compact-sm"
+                          aria-label={`Edit the ${label}`}
+                          onClick={() => setDialog({ kind: "editTest", test })}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="subtle"
+                          color="red"
+                          size="compact-sm"
+                          aria-label={`Remove the ${label}`}
+                          onClick={() => setDialog({ kind: "removeTest", test })}
+                        >
+                          Remove
+                        </Button>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+      {!hasSeed && (
+        <Text size="sm" c="dimmed">
+          A test needs a container with seed in it.
+        </Text>
+      )}
+
+      <Modal
+        opened={dialog?.kind === "addTest"}
+        onClose={close}
+        title={`Record a germination test for ${data.code}`}
+        centered
+      >
+        <GerminationTestForm
+          lot={data}
+          submitLabel="Record test"
+          onCancel={close}
+          onSubmit={async (test) => {
+            await addTest.mutateAsync({ lotId: data.id, test });
+            close();
+          }}
+        />
+      </Modal>
+
+      <Modal
+        opened={dialog?.kind === "editTest"}
+        onClose={close}
+        title={
+          dialog?.kind === "editTest" ? `Edit the test of ${formatDate(dialog.test.testedOn)}` : ""
+        }
+        centered
+      >
+        {dialog?.kind === "editTest" && (
+          <GerminationTestForm
+            lot={data}
+            initial={dialog.test}
+            submitLabel="Save"
+            onCancel={close}
+            onSubmit={async ({ testedOn, seedsTested, seedsSprouted }) => {
+              await updateTest.mutateAsync({
+                id: dialog.test.id,
+                changes: { testedOn, seedsTested, seedsSprouted },
+              });
+              close();
+            }}
+          />
+        )}
+      </Modal>
+
       <Modal
         opened={dialog?.kind === "edit"}
         onClose={close}
@@ -291,6 +439,16 @@ export function LotPage() {
         onConfirm={async () => {
           await removeLot.mutateAsync(data.id);
           navigate("/");
+        }}
+      />
+      <ConfirmRemove
+        name={
+          dialog?.kind === "removeTest" ? `the test of ${formatDate(dialog.test.testedOn)}` : null
+        }
+        detail="Its seeds go back into the container's count, and the lot's rate falls back to the test before it."
+        onClose={close}
+        onConfirm={async () => {
+          if (dialog?.kind === "removeTest") await removeTest.mutateAsync(dialog.test.id);
         }}
       />
       <ConfirmRemove

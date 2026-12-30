@@ -5,9 +5,11 @@ import {
   type ContainerChanges,
   type Correction,
   type CropInput,
+  type GerminationTestChanges,
   type LocationChanges,
   type LotChanges,
   type NewContainer,
+  type NewGerminationTest,
   type SiteChanges,
   type Transfer,
   type VarietyInput,
@@ -200,6 +202,17 @@ export const useTransfer = () =>
   useLotMutation(({ id, entry }: { id: string; entry: Transfer }) => api.transfer(id, entry));
 export const useCorrect = () =>
   useLotMutation(({ id, entry }: { id: string; entry: Correction }) => api.correct(id, entry));
+
+/** A test deducts its seeds, so it changes quantities as well as the lot's rate. */
+export const useAddGerminationTest = () =>
+  useLotMutation(({ lotId, test }: { lotId: string; test: NewGerminationTest }) =>
+    api.addGerminationTest(lotId, test),
+  );
+export const useUpdateGerminationTest = () =>
+  useLotMutation(({ id, changes }: { id: string; changes: GerminationTestChanges }) =>
+    api.updateGerminationTest(id, changes),
+  );
+export const useRemoveGerminationTest = () => useLotMutation(api.removeGerminationTest);
 
 /** Sample data spans varieties, lots and locations, so everything is read again. */
 export function useRemoveSampleData() {

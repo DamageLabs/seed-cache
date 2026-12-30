@@ -127,6 +127,8 @@ describe("a container's page", () => {
         note: null,
         otherContainerId: null,
         otherContainerCode: null,
+        seedsTested: null,
+        seedsSprouted: null,
       },
     ]);
   });

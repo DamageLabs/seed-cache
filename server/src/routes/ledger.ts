@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../db.js";
-import { isRealDate, optionalText, today } from "../fields.js";
+import { optionalText, pastDateField, today } from "../fields.js";
 import { HttpError, parseBody, requireContext } from "../http.js";
 import { containerQuantity, tidy } from "../quantity.js";
 import { getLive, insertRow, type WriteContext } from "../store.js";
@@ -13,6 +13,21 @@ import { requireLot } from "./lots.js";
  * is no route that edits or removes one; a mistake is put right with a
  * correction.
  */
+
+/** One line of a container's history, before its running balance is known. */
+interface HistoryLine {
+  kind: "transaction" | "germination_test";
+  id: string;
+  occurredOn: string;
+  createdAt: string;
+  reason: string;
+  quantityChange: number;
+  note: string | null;
+  otherContainerId: string | null;
+  otherContainerCode: string | null;
+  seedsTested: number | null;
+  seedsSprouted: number | null;
+}
 
 interface TransactionRow {
   id: string;
@@ -28,17 +43,11 @@ interface TransactionRow {
 
 const QUANTITY_MESSAGE = "Quantity must be more than 0";
 const COUNT_MESSAGE = "Counted amount must be 0 or more";
-const DATE_MESSAGE = "Date must be a date, such as 2026-04-15";
 
 const quantity = z.number({ error: QUANTITY_MESSAGE }).gt(0, QUANTITY_MESSAGE);
 
-/** When it happened. Left out for today; never ahead of today. */
-const occurredOn = z
-  .string({ error: DATE_MESSAGE })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, DATE_MESSAGE)
-  .refine(isRealDate, DATE_MESSAGE)
-  .refine((value) => value <= dayAfter(today()), "Date cannot be in the future")
-  .optional();
+/** When it happened. Left out for today. */
+const occurredOn = pastDateField.optional();
 
 const note = optionalText("Note").optional();
 
@@ -73,16 +82,6 @@ const correctionSchema = z
     note,
   })
   .strict();
-
-/**
- * One day of slack on "not in the future", for a phone whose clock or time
- * zone has it a day ahead of the server.
- */
-function dayAfter(date: string): string {
-  const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
-}
 
 function requireContainer(db: Db, id: string) {
   const row = getLive<{ lot_id: string }>(db, "container", id);
@@ -161,23 +160,48 @@ function readContainer(db: Db, id: string) {
     )
     .all(id) as TransactionRow[];
 
-  // Oldest first to carry the balance forward, then shown newest first.
+  const entries: HistoryLine[] = rows.map((row) => ({
+    kind: "transaction",
+    id: row.id,
+    occurredOn: row.occurred_on,
+    createdAt: row.created_at,
+    reason: row.reason,
+    quantityChange: row.quantity_change,
+    note: row.note,
+    otherContainerId: row.other_container_id,
+    otherContainerCode: row.other_container_code,
+    seedsTested: null,
+    seedsSprouted: null,
+  }));
+  // A germination test deducts its own seeds, so it is a line of its own.
+  // Plantings will be listed here too, as their own kind.
+  const tests: HistoryLine[] = lot.germinationTests
+    .filter((test) => test.containerId === id)
+    .map((test) => ({
+      kind: "germination_test",
+      id: test.id,
+      occurredOn: test.testedOn,
+      createdAt: test.createdAt,
+      reason: "germination_test",
+      quantityChange: -(test.deduction ?? 0),
+      note: null,
+      otherContainerId: null,
+      otherContainerCode: null,
+      seedsTested: test.seedsTested,
+      seedsSprouted: test.seedsSprouted,
+    }));
+
+  // Oldest first to carry the balance forward, then shown newest first. The
+  // sort is stable, so entries made in the same instant keep their order.
   let balance = 0;
-  const history = rows.map((row) => {
-    balance = tidy(balance + row.quantity_change);
-    return {
-      // Plantings and germination tests will be listed here too, as their own kinds.
-      kind: "transaction" as const,
-      id: row.id,
-      occurredOn: row.occurred_on,
-      reason: row.reason,
-      quantityChange: row.quantity_change,
-      balance,
-      note: row.note,
-      otherContainerId: row.other_container_id,
-      otherContainerCode: row.other_container_code,
-    };
-  });
+  const history = [...entries, ...tests]
+    .sort(
+      (a, b) => a.occurredOn.localeCompare(b.occurredOn) || a.createdAt.localeCompare(b.createdAt),
+    )
+    .map(({ createdAt: _createdAt, ...line }) => {
+      balance = tidy(balance + line.quantityChange);
+      return { ...line, balance };
+    });
 
   return {
     ...container,

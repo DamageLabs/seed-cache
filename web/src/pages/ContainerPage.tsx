@@ -40,6 +40,9 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 /** What happened, in words: a transfer names the container at the other end. */
 function describeEntry(entry: HistoryEntry) {
+  if (entry.kind === "germination_test") {
+    return `Germination test: ${entry.seedsSprouted} of ${entry.seedsTested} sprouted`;
+  }
   if (entry.reason !== "transfer" || !entry.otherContainerId) return REASON_LABELS[entry.reason];
   return (
     <>
@@ -190,7 +193,8 @@ export function ContainerPage() {
         </Table.ScrollContainer>
       )}
       <Text size="sm" c="dimmed">
-        Entries are never changed or removed. To fix a mistake, correct the count.
+        Entries are never changed or removed. To fix a mistake, correct the count. A germination
+        test is changed or removed from its lot's page.
       </Text>
 
       <Modal

@@ -54,6 +54,26 @@ export function dateField(label: string) {
     .nullable();
 }
 
+/** The day after a date, as YYYY-MM-DD. */
+function dayAfter(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+const PAST_DATE_MESSAGE = "Date must be a date, such as 2026-04-15";
+
+/**
+ * When something happened: a real date, never ahead of today. There is one
+ * day of slack, for a phone whose clock or time zone has it a day ahead of
+ * the server.
+ */
+export const pastDateField = z
+  .string({ error: PAST_DATE_MESSAGE })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, PAST_DATE_MESSAGE)
+  .refine(isRealDate, PAST_DATE_MESSAGE)
+  .refine((value) => value <= dayAfter(today()), "Date cannot be in the future");
+
 /** Today's date where the server runs, as YYYY-MM-DD. */
 export function today(): string {
   const now = new Date();

@@ -9,11 +9,13 @@ import type {
   Container,
   ContainerDetail,
   Crop,
+  GerminationTestChanges,
   HistoryEntry,
   Location,
   Lot,
   LotSummary,
   NewContainer,
+  NewGerminationTest,
   Settings,
   Site,
   Variety,
@@ -94,7 +96,12 @@ export const OKRA_LOT: Lot = {
   harvestYear: 2024,
   unit: "grams",
   seedsPerGram: null,
+  seedsPerGramUsed: 18,
   plantsSavedFrom: 12,
+  germinationRate: 0.5,
+  germinationBasis: "estimated",
+  lastTestedOn: null,
+  germinationTests: [],
   quantity: 40,
   seedCount: 720,
   isEmpty: false,
@@ -243,6 +250,8 @@ export function fakeServer(
             note: null,
             otherContainerId: null,
             otherContainerCode: null,
+            seedsTested: null,
+            seedsSprouted: null,
           },
         ];
     return server.history[container.id] as HistoryEntry[];
@@ -269,9 +278,45 @@ export function fakeServer(
       note: (body.note as string | null) ?? null,
       otherContainerId: null,
       otherContainerCode: null,
+      seedsTested: null,
+      seedsSprouted: null,
       ...entry,
     });
   };
+
+  /** A lot's seed count and rate, as the server works them out. */
+  const seedsIn = (lot: Lot, quantity: number) =>
+    lot.unit === "seeds"
+      ? quantity
+      : lot.seedsPerGramUsed === null
+        ? null
+        : Math.round(quantity * lot.seedsPerGramUsed);
+
+  /** Take a test's seeds from its container, or give them back with a negative count. */
+  const takeSeeds = (lot: Lot, containerId: string, count: number) => {
+    const container = lot.containers.find((candidate) => candidate.id === containerId);
+    if (!container) return;
+    const amount = lot.unit === "seeds" ? count : count / (lot.seedsPerGramUsed ?? 1);
+    container.quantity = Math.round((container.quantity - amount) * 10000) / 10000;
+    container.isEmpty = container.quantity <= 0;
+    container.seedCount = seedsIn(lot, container.quantity);
+  };
+
+  const rerate = (lot: Lot) => {
+    lot.germinationTests.sort((a, b) => b.testedOn.localeCompare(a.testedOn));
+    const latest = lot.germinationTests[0];
+    const crop = server.crops.find((candidate) => candidate.id === lot.cropId);
+    lot.germinationRate = latest ? latest.rate : (crop?.freshGerminationRate ?? null);
+    lot.germinationBasis = latest ? "tested" : lot.germinationRate === null ? null : "estimated";
+    lot.lastTestedOn = latest?.testedOn ?? null;
+    lot.quantity = lot.containers.reduce((total, container) => total + container.quantity, 0);
+    lot.seedCount = seedsIn(lot, lot.quantity);
+    lot.isEmpty = lot.quantity <= 0;
+    return lot;
+  };
+
+  const lotTested = (testId: string) =>
+    server.inventory.find((lot) => lot.germinationTests.some((test) => test.id === testId));
 
   const detail = (lot: Lot, container: Container): ContainerDetail => ({
     ...container,
@@ -398,6 +443,27 @@ export function fakeServer(
         return lot ? json(200, lot) : json(404, { error: "That lot does not exist" });
       }
       case "POST /api/lots": {
+        if (part === "germination-tests") {
+          const lot = server.inventory.find((candidate) => candidate.id === id);
+          if (!lot) return json(404, { error: "That lot does not exist" });
+          const input = body as unknown as NewGerminationTest;
+          const container = lot.containers.find((held) => held.id === input.containerId);
+          lot.germinationTests.push({
+            ...input,
+            id: `test-${nextId++}`,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            containerCode: container?.code ?? "",
+            rate: input.seedsSprouted / input.seedsTested,
+            deduction:
+              lot.unit === "seeds"
+                ? input.seedsTested
+                : lot.seedsPerGramUsed === null
+                  ? null
+                  : Math.round((input.seedsTested / lot.seedsPerGramUsed) * 10000) / 10000,
+          });
+          takeSeeds(lot, input.containerId, input.seedsTested);
+          return json(201, rerate(lot));
+        }
         if (part === "containers") {
           const lot = server.inventory.find((candidate) => candidate.id === id);
           if (!lot) return json(404, { error: "That lot does not exist" });
@@ -413,6 +479,11 @@ export function fakeServer(
           varietyName: variety?.name ?? "",
           cropId: variety?.cropId ?? "",
           cropName: variety?.cropName ?? "",
+          seedsPerGramUsed: null,
+          germinationRate: null,
+          germinationBasis: null,
+          lastTestedOn: null,
+          germinationTests: [],
           containers: [],
         } as unknown as Lot;
         for (const container of containers) lot.containers.push(buildContainer(lot, container));
@@ -478,6 +549,30 @@ export function fakeServer(
         if (!lot) return json(404, { error: "That container does not exist" });
         lot.containers = lot.containers.filter((container) => container.id !== id);
         retotal(lot);
+        return new Response(null, { status: 204 });
+      }
+      case "PATCH /api/germination-tests": {
+        const lot = lotTested(id ?? "");
+        const test = lot?.germinationTests.find((candidate) => candidate.id === id);
+        if (!lot || !test) return json(404, { error: "That germination test does not exist" });
+        const changes = body as unknown as GerminationTestChanges;
+        takeSeeds(lot, test.containerId, changes.seedsTested - test.seedsTested);
+        Object.assign(test, changes, { rate: changes.seedsSprouted / changes.seedsTested });
+        test.deduction =
+          lot.unit === "seeds"
+            ? test.seedsTested
+            : lot.seedsPerGramUsed === null
+              ? null
+              : Math.round((test.seedsTested / lot.seedsPerGramUsed) * 10000) / 10000;
+        return json(200, rerate(lot));
+      }
+      case "DELETE /api/germination-tests": {
+        const lot = lotTested(id ?? "");
+        const test = lot?.germinationTests.find((candidate) => candidate.id === id);
+        if (!lot || !test) return json(404, { error: "That germination test does not exist" });
+        lot.germinationTests = lot.germinationTests.filter((candidate) => candidate.id !== id);
+        takeSeeds(lot, test.containerId, -test.seedsTested);
+        rerate(lot);
         return new Response(null, { status: 204 });
       }
       case "DELETE /api/sample-data":
