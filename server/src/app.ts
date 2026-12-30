@@ -7,6 +7,7 @@ import { registerGerminationRoutes } from "./routes/germination.js";
 import { registerLedgerRoutes } from "./routes/ledger.js";
 import { registerLocationRoutes } from "./routes/locations.js";
 import { registerLotRoutes } from "./routes/lots.js";
+import { registerReportRoutes } from "./routes/reports.js";
 import { registerSampleDataRoutes } from "./routes/sample-data.js";
 import { registerSettingsRoutes } from "./routes/settings.js";
 import { registerSetupRoutes } from "./routes/setup.js";
@@ -42,6 +43,7 @@ export function buildApp({ db, webDir, logger = false }: AppOptions): FastifyIns
   registerLotRoutes(app, db);
   registerLedgerRoutes(app, db);
   registerGerminationRoutes(app, db);
+  registerReportRoutes(app, db);
   registerSampleDataRoutes(app, db);
 
   // Every error leaves as { error, field? }. Only messages written for the
