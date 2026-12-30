@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from "@mantine/hooks";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { AcornLogo } from "./components/AcornLogo";
+import { ContainerPage } from "./pages/ContainerPage";
 import { CropsPage } from "./pages/CropsPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LotPage } from "./pages/LotPage";
@@ -99,7 +100,7 @@ function Shell() {
           const active =
             pathname === page.path ||
             (page.path === "/"
-              ? pathname.startsWith("/lots/")
+              ? pathname.startsWith("/lots/") || pathname.startsWith("/containers/")
               : pathname.startsWith(`${page.path}/`));
           return (
             <NavLink
@@ -120,6 +121,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<InventoryPage />} />
             <Route path="/lots/:id" element={<LotPage />} />
+            <Route path="/containers/:id" element={<ContainerPage />} />
             <Route path="/varieties" element={<VarietiesPage />} />
             <Route path="/varieties/:id" element={<VarietyPage />} />
             <Route path="/crops" element={<CropsPage />} />
