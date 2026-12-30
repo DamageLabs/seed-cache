@@ -18,7 +18,7 @@ import { Link, useNavigate } from "react-router";
 import type { Lot } from "../api";
 import { ConfirmRemove } from "../components/ConfirmRemove";
 import { LotForm } from "../components/LotForm";
-import { formatQuantity } from "../format";
+import { formatGermination, formatQuantity } from "../format";
 import {
   useAddLot,
   useLocations,
@@ -133,7 +133,7 @@ export function InventoryPage() {
               : "No lots with seed match."}
         </Text>
       ) : (
-        <Table.ScrollContainer minWidth={720}>
+        <Table.ScrollContainer minWidth={840}>
           <Table verticalSpacing="xs" striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -141,13 +141,14 @@ export function InventoryPage() {
                 <Table.Th>Variety</Table.Th>
                 <Table.Th>Harvest year</Table.Th>
                 <Table.Th>Quantity</Table.Th>
+                <Table.Th>Germination today</Table.Th>
                 <Table.Th>Stored in</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {shown.map((lot) => (
                 <Table.Tr key={lot.id}>
-                  <Table.Th scope="row" fw={500} ff="monospace">
+                  <Table.Th scope="row" fw={500} ff="monospace" style={{ whiteSpace: "nowrap" }}>
                     <Anchor component={Link} to={`/lots/${lot.id}`} inherit>
                       {lot.code}
                     </Anchor>
@@ -167,6 +168,9 @@ export function InventoryPage() {
                     ) : (
                       formatQuantity(lot.quantity, lot.unit, lot.seedCount)
                     )}
+                  </Table.Td>
+                  <Table.Td>
+                    {formatGermination(lot.germinationRate, lot.germinationBasis)}
                   </Table.Td>
                   <Table.Td>{storedIn(lot)}</Table.Td>
                 </Table.Tr>
