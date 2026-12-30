@@ -336,7 +336,7 @@ export function requireLot(db: Db, id: string) {
   return lot;
 }
 
-function siteCodeOf(db: Db, siteId: string): string {
+export function siteCodeOf(db: Db, siteId: string): string {
   const site = db.prepare("SELECT code FROM site WHERE id = ?").get(siteId) as
     | { code: string }
     | undefined;
@@ -354,13 +354,17 @@ function checkContainer(db: Db, input: ContainerInput, unit: string, field: stri
   }
 }
 
-/** Create a container and, if it starts with seed, its opening ledger entry. */
-function createContainer(
+/**
+ * Create a container and, if it starts with seed, its opening ledger entry.
+ * The entry is dated today unless `openedOn` says the seed was held earlier.
+ */
+export function createContainer(
   db: Db,
   lot: { id: string; code: string },
   input: ContainerInput,
   siteCode: string,
   context: WriteContext,
+  openedOn: string = today(),
 ): string {
   const id = insertRow(
     db,
@@ -382,7 +386,7 @@ function createContainer(
         container_id: id,
         quantity_change: input.quantity,
         reason: "initial",
-        occurred_on: today(),
+        occurred_on: openedOn,
       },
       context,
     );
