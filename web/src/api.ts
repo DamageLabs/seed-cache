@@ -331,6 +331,53 @@ export interface RotationEntry {
   sites: string[];
 }
 
+/** A container with seed, as the location report lists it. */
+export interface HeldContainer {
+  containerId: string;
+  code: string;
+  lotId: string;
+  lotCode: string;
+  cropName: string;
+  varietyName: string;
+  harvestYear: number;
+  unit: Unit;
+  quantity: number;
+  seedCount: number | null;
+  germinationRate: number | null;
+  germinationBasis: GerminationBasis | null;
+}
+
+/** A crop whose viable seed is all at one site. */
+export interface SingleSiteCrop {
+  cropId: string;
+  cropName: string;
+  siteId: string;
+  siteName: string;
+  lotCount: number;
+  viableSeeds: number;
+}
+
+export interface LocationReportSite {
+  siteId: string;
+  siteName: string;
+  siteCode: string;
+  /** Containers with seed at this site. */
+  containerCount: number;
+  locations: {
+    locationId: string;
+    locationName: string;
+    storageType: StorageType;
+    containers: HeldContainer[];
+  }[];
+}
+
+export interface LocationReport {
+  asOf: string;
+  sites: LocationReportSite[];
+  /** Always empty when there is only one site. */
+  singleSiteCrops: SingleSiteCrop[];
+}
+
 export type PlantFirstReason = "oldest" | "low_germination";
 export type TestReason = "never_tested" | "test_out_of_date";
 
@@ -441,6 +488,7 @@ export const api = {
 
   coverage: () => request<CoverageReport>("GET", "/api/reports/coverage"),
   rotation: () => request<RotationReport>("GET", "/api/reports/rotation"),
+  locationReport: () => request<LocationReport>("GET", "/api/reports/locations"),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 
