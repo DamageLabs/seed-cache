@@ -12,6 +12,7 @@ import type {
   CropCoverage,
   GerminationTestChanges,
   HistoryEntry,
+  ImportPlan,
   Location,
   LocationReport,
   Lot,
@@ -164,6 +165,8 @@ export interface FakeServer {
   rotation: Pick<RotationReport, "plantFirst" | "test" | "replace">;
   /** The location report, as the server would work it out. */
   locationReport: Pick<LocationReport, "sites" | "singleSiteCrops">;
+  /** What checking an import file returns, whatever the file holds. */
+  importPlan: ImportPlan;
   /** Whether the inventory counts as sample data. */
   hasSampleData: boolean;
   settings: Settings;
@@ -194,6 +197,7 @@ export function fakeServer(
     coverage?: CropCoverage[];
     rotation?: Partial<Pick<RotationReport, "plantFirst" | "test" | "replace">>;
     locationReport?: Partial<Pick<LocationReport, "sites" | "singleSiteCrops">>;
+    importPlan?: ImportPlan;
     history?: Record<string, HistoryEntry[]>;
   } = {},
 ): FakeServer {
@@ -213,6 +217,14 @@ export function fakeServer(
     coverage: structuredClone(initial.coverage ?? []),
     rotation: structuredClone({ plantFirst: [], test: [], replace: [], ...initial.rotation }),
     locationReport: structuredClone({ sites: [], singleSiteCrops: [], ...initial.locationReport }),
+    importPlan: structuredClone(
+      initial.importPlan ?? {
+        rowCount: 0,
+        errors: [],
+        lots: [],
+        summary: { lots: 0, containers: 0, newVarieties: 0, tests: 0 },
+      },
+    ),
     history: structuredClone(initial.history ?? {}),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
@@ -617,6 +629,9 @@ export function fakeServer(
           asOf: "2026-06-01",
           crops: server.coverage,
         });
+      case "POST /api/import":
+        if (id === "preview") return json(200, server.importPlan);
+        return json(201, server.importPlan.summary);
       case "DELETE /api/sample-data":
         server.inventory = [];
         server.hasSampleData = false;

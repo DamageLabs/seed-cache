@@ -4,6 +4,7 @@ import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
 import { registerCropRoutes } from "./routes/crops.js";
 import { registerGerminationRoutes } from "./routes/germination.js";
+import { registerImportRoutes } from "./routes/import.js";
 import { registerLedgerRoutes } from "./routes/ledger.js";
 import { registerLocationRoutes } from "./routes/locations.js";
 import { registerLotRoutes } from "./routes/lots.js";
@@ -44,6 +45,7 @@ export function buildApp({ db, webDir, logger = false }: AppOptions): FastifyIns
   registerLedgerRoutes(app, db);
   registerGerminationRoutes(app, db);
   registerReportRoutes(app, db);
+  registerImportRoutes(app, db);
   registerSampleDataRoutes(app, db);
 
   // Every error leaves as { error, field? }. Only messages written for the

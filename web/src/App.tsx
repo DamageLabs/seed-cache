@@ -17,6 +17,7 @@ import { AcornLogo } from "./components/AcornLogo";
 import { ContainerPage } from "./pages/ContainerPage";
 import { CoveragePage } from "./pages/CoveragePage";
 import { CropsPage } from "./pages/CropsPage";
+import { ImportPage } from "./pages/ImportPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LocationReportPage } from "./pages/LocationReportPage";
 import { LotPage } from "./pages/LotPage";
@@ -36,6 +37,7 @@ const PAGES = [
   { path: "/varieties", label: "Varieties" },
   { path: "/crops", label: "Crops" },
   { path: "/sites", label: "Sites and locations" },
+  { path: "/import", label: "Import" },
   { path: "/settings", label: "Settings" },
 ];
 
@@ -135,6 +137,7 @@ function Shell() {
             <Route path="/varieties/:id" element={<VarietyPage />} />
             <Route path="/crops" element={<CropsPage />} />
             <Route path="/sites" element={<SitesPage />} />
+            <Route path="/import" element={<ImportPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route
               path="*"

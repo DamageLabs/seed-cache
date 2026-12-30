@@ -191,8 +191,8 @@ function readContainer(db: Db, id: string) {
       seedsSprouted: test.seedsSprouted,
     }));
 
-  // Oldest first to carry the balance forward, then shown newest first. The
-  // sort is stable, so entries made in the same instant keep their order.
+  // Oldest first to carry the balance forward, then shown newest first.
+  // Writes never share a time, so entries of one day stay in the order made.
   let balance = 0;
   const history = [...entries, ...tests]
     .sort(
