@@ -63,6 +63,23 @@ export function formatDate(value: string | null): string {
   return `${day} ${SHORT_MONTHS[(month ?? 1) - 1]} ${year}`;
 }
 
+export const REASON_LABELS = {
+  initial: "Starting amount",
+  sown: "Sown",
+  given_away: "Given away",
+  received: "Added",
+  transfer: "Moved",
+  discarded: "Discarded",
+  correction: "Corrected to count",
+} as const;
+
+/** Today as YYYY-MM-DD, where the browser is. */
+export function todayLocal(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const grams = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
@@ -75,4 +92,14 @@ export function formatQuantity(quantity: number, unit: Unit, seedCount: number |
     return `${wholeNumber.format(quantity)} ${quantity === 1 ? "seed" : "seeds"}`;
   const weight = `${grams.format(quantity)} g`;
   return seedCount === null ? weight : `${weight} (about ${wholeNumber.format(seedCount)} seeds)`;
+}
+
+/** A bare amount in a lot's unit: "12.5 g" or "3 seeds". */
+export function formatAmount(quantity: number, unit: Unit): string {
+  return formatQuantity(quantity, unit, null);
+}
+
+/** A change with its sign: "+5 g" or "−12.5 g". */
+export function formatChange(change: number, unit: Unit): string {
+  return `${change < 0 ? "−" : "+"}${formatAmount(Math.abs(change), unit)}`;
 }
