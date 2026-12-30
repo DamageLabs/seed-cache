@@ -101,6 +101,7 @@ export const OKRA_LOT: Lot = {
   germinationRate: 0.5,
   germinationBasis: "estimated",
   lastTestedOn: null,
+  lastTestRate: null,
   germinationTests: [],
   quantity: 40,
   seedCount: 720,
@@ -120,6 +121,8 @@ export const OKRA_LOT: Lot = {
       quantity: 40,
       seedCount: 720,
       isEmpty: false,
+      storageType: "room",
+      germinationRate: 0.5,
     },
     {
       id: "container-2",
@@ -135,6 +138,8 @@ export const OKRA_LOT: Lot = {
       quantity: 0,
       seedCount: 0,
       isEmpty: true,
+      storageType: "fridge",
+      germinationRate: 0.5,
     },
   ],
 };
@@ -223,6 +228,8 @@ export function fakeServer(
       quantity,
       seedCount: lot.unit === "seeds" ? quantity : null,
       isEmpty: quantity <= 0,
+      storageType: location?.storageType ?? "room",
+      germinationRate: lot.germinationRate,
     };
   };
 
@@ -309,6 +316,9 @@ export function fakeServer(
     lot.germinationRate = latest ? latest.rate : (crop?.freshGerminationRate ?? null);
     lot.germinationBasis = latest ? "tested" : lot.germinationRate === null ? null : "estimated";
     lot.lastTestedOn = latest?.testedOn ?? null;
+    lot.lastTestRate = latest?.rate ?? null;
+    // The stand-in does no ageing: every container is at the lot's rate.
+    for (const container of lot.containers) container.germinationRate = lot.germinationRate;
     lot.quantity = lot.containers.reduce((total, container) => total + container.quantity, 0);
     lot.seedCount = seedsIn(lot, lot.quantity);
     lot.isEmpty = lot.quantity <= 0;
@@ -328,6 +338,7 @@ export function fakeServer(
       cropName: lot.cropName,
       harvestYear: lot.harvestYear,
       unit: lot.unit,
+      germinationBasis: lot.germinationBasis,
     },
     siblings: lot.containers
       .filter((other) => other.id !== container.id)
@@ -483,6 +494,7 @@ export function fakeServer(
           germinationRate: null,
           germinationBasis: null,
           lastTestedOn: null,
+          lastTestRate: null,
           germinationTests: [],
           containers: [],
         } as unknown as Lot;

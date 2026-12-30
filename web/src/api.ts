@@ -125,7 +125,13 @@ export interface Container {
   /** Null on a gram lot when seeds per gram is not known. */
   seedCount: number | null;
   isEmpty: boolean;
+  storageType: StorageType;
+  /** Estimated for today, where the container is kept now. Null when not known. */
+  germinationRate: number | null;
 }
+
+/** Whether a rate starts from a test of the lot, or from the crop's figure. */
+export type GerminationBasis = "tested" | "estimated";
 
 /** A germination test. It deducts its own seeds from the container they came from. */
 export interface GerminationTest {
@@ -158,10 +164,12 @@ export interface Lot {
   /** The figure counts are worked out with: the lot's, or else the crop's. */
   seedsPerGramUsed: number | null;
   plantsSavedFrom: number | null;
-  /** From the latest test, or else the crop's fresh rate. Null when neither is known. */
+  /** Estimated for today: its containers' rates, weighted by what each holds. */
   germinationRate: number | null;
-  germinationBasis: "tested" | "estimated" | null;
+  germinationBasis: GerminationBasis | null;
   lastTestedOn: string | null;
+  /** What the latest test found, before any ageing since. */
+  lastTestRate: number | null;
   /** Newest first. */
   germinationTests: GerminationTest[];
   quantity: number;
@@ -214,6 +222,7 @@ export interface ContainerDetail extends Container {
     cropName: string;
     harvestYear: number;
     unit: Unit;
+    germinationBasis: GerminationBasis | null;
   };
   siblings: {
     id: string;

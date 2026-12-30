@@ -18,7 +18,14 @@ import { ConfirmRemove } from "../components/ConfirmRemove";
 import { ContainerForm } from "../components/ContainerForm";
 import { GerminationTestForm } from "../components/GerminationTestForm";
 import { LotForm } from "../components/LotForm";
-import { formatAmount, formatDate, formatPercent, formatQuantity, SOURCE_LABELS } from "../format";
+import {
+  formatAmount,
+  formatDate,
+  formatGermination,
+  formatPercent,
+  formatQuantity,
+  SOURCE_LABELS,
+} from "../format";
 import {
   useAddContainer,
   useAddGerminationTest,
@@ -106,13 +113,13 @@ export function LotPage() {
       .filter(Boolean)
       .join(": ") || BLANK;
   const hasSeed = data.containers.some((container) => !container.isEmpty);
-  // Tested says when; an estimate is only the crop's figure for fresh seed.
-  const germination =
-    data.germinationRate === null
-      ? "Not known"
-      : data.germinationBasis === "tested"
-        ? `${formatPercent(data.germinationRate)} tested ${formatDate(data.lastTestedOn)}`
-        : `${formatPercent(data.germinationRate)} estimated`;
+  // Today's figure is always an estimate; say what it starts from.
+  const startsFrom =
+    data.germinationBasis === "tested" && data.lastTestRate !== null
+      ? `Test of ${formatDate(data.lastTestedOn)} found ${formatPercent(data.lastTestRate)}`
+      : data.germinationBasis === "estimated"
+        ? "From the crop's figure and the seed's age"
+        : null;
 
   return (
     <Stack>
@@ -145,7 +152,14 @@ export function LotPage() {
         <Fact label="Total">
           {data.isEmpty ? "Empty" : formatQuantity(data.quantity, data.unit, data.seedCount)}
         </Fact>
-        <Fact label="Germination">{germination}</Fact>
+        <Fact label="Germination today">
+          {formatGermination(data.germinationRate, data.germinationBasis)}
+          {startsFrom && (
+            <Text size="sm" c="dimmed">
+              {startsFrom}
+            </Text>
+          )}
+        </Fact>
         <Fact label="Harvest year">{data.harvestYear}</Fact>
         <Fact label="Source">{source}</Fact>
         <Fact label="Measured in">{data.unit === "grams" ? "Grams" : "Seeds"}</Fact>
@@ -171,6 +185,7 @@ export function LotPage() {
                 <Table.Th>Container</Table.Th>
                 <Table.Th>Location</Table.Th>
                 <Table.Th>Quantity</Table.Th>
+                <Table.Th>Germination today</Table.Th>
                 <Table.Th>Sealed</Table.Th>
                 <Table.Th>Desiccant</Table.Th>
                 <Table.Th aria-label="Actions" />
@@ -198,6 +213,9 @@ export function LotPage() {
                     ) : (
                       formatQuantity(container.quantity, data.unit, container.seedCount)
                     )}
+                  </Table.Td>
+                  <Table.Td>
+                    {formatGermination(container.germinationRate, data.germinationBasis)}
                   </Table.Td>
                   <Table.Td>{formatDate(container.sealDate)}</Table.Td>
                   <Table.Td>{formatDate(container.desiccantDate)}</Table.Td>
@@ -242,7 +260,7 @@ export function LotPage() {
       {data.germinationTests.length === 0 ? (
         <Text c="dimmed">
           {data.germinationBasis === "estimated"
-            ? "This lot has not been tested. Its rate is the crop's figure for fresh seed."
+            ? "This lot has not been tested. Its rate is estimated from the crop's figure and the seed's age."
             : "This lot has not been tested."}
         </Text>
       ) : (

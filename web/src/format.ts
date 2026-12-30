@@ -1,4 +1,4 @@
-import type { StorageType, Unit } from "./api";
+import type { GerminationBasis, StorageType, Unit } from "./api";
 
 export const MONTHS = [
   "January",
@@ -77,6 +77,16 @@ export const REASON_LABELS = {
 /** A rate from 0 to 1 as a whole percentage: "80%". */
 export function formatPercent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
+}
+
+/**
+ * Today's germination rate, always with what it rests on: "82% tested" when
+ * it starts from a test of the lot, "60% estimated" when it starts from the
+ * crop's figure.
+ */
+export function formatGermination(rate: number | null, basis: GerminationBasis | null): string {
+  if (rate === null || basis === null) return "Not known";
+  return `${formatPercent(rate)} ${basis}`;
 }
 
 /** Today as YYYY-MM-DD, where the browser is. */

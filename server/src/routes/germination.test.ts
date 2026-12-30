@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import type { Db } from "../db.js";
 import { today } from "../fields.js";
+import { estimateGermination } from "../germination-estimate.js";
 import type { Row } from "../store.js";
 import { createTestDb, type TestDb } from "../test-helpers.js";
 
@@ -85,14 +86,27 @@ afterEach(async () => {
 });
 
 describe("a lot that has not been tested", () => {
-  it("shows the crop's fresh rate as an estimate", async () => {
+  it("is estimated from the crop's fresh rate, aged since harvest", async () => {
     const crop = db
-      .prepare("SELECT fresh_germination_rate AS rate FROM crop WHERE id = ?")
-      .get(okraCrop) as { rate: number };
+      .prepare(
+        "SELECT fresh_germination_rate AS rate, storage_life_years AS life FROM crop WHERE id = ?",
+      )
+      .get(okraCrop) as { rate: number; life: number };
     const untested = await lot(seedLot);
-    expect(untested.germinationRate).toBe(crop.rate);
+    const expected = estimateGermination({
+      freshRate: crop.rate,
+      storageLifeYears: crop.life,
+      harvestYear: 2024,
+      latestTest: null,
+      storageMultiplier: 1,
+      on: today(),
+    });
+    expect(untested.germinationRate).toBe(expected?.rate);
+    expect(untested.germinationRate).toBeLessThan(crop.rate);
+    expect(untested.containers[0].germinationRate).toBe(expected?.rate);
     expect(untested.germinationBasis).toBe("estimated");
     expect(untested.lastTestedOn).toBeNull();
+    expect(untested.lastTestRate).toBeNull();
     expect(untested.germinationTests).toEqual([]);
   });
 
@@ -174,7 +188,7 @@ describe("recording a test", () => {
       seedsTested: 20,
       seedsSprouted: 13,
     });
-    expect(saved.germinationRate).toBe(0.65);
+    expect(saved.lastTestRate).toBe(0.65);
     expect(saved.germinationBasis).toBe("tested");
     expect(saved.lastTestedOn).toBe("2025-03-01");
   });
@@ -190,7 +204,7 @@ describe("recording a test", () => {
     await add("2025-06-01", 6);
     // Entered later, but for an earlier date.
     const saved = await add("2025-01-15", 9);
-    expect(saved.germinationRate).toBe(0.6);
+    expect(saved.lastTestRate).toBe(0.6);
     expect(saved.lastTestedOn).toBe("2025-06-01");
     expect(saved.germinationTests.map((entry: Json) => entry.testedOn)).toEqual([
       "2025-06-01",
@@ -315,15 +329,15 @@ describe("changing a test", () => {
     const more = await change({ seedsTested: 20 });
     expect(more.status).toBe(200);
     expect(more.body.quantity).toBe(30);
-    expect(more.body.germinationRate).toBe(0.4);
+    expect(more.body.lastTestRate).toBe(0.4);
     const fewer = await change({ seedsTested: 8 });
     expect(fewer.body.quantity).toBe(42);
-    expect(fewer.body.germinationRate).toBe(1);
+    expect(fewer.body.lastTestRate).toBe(1);
   });
 
   it("changes the result and the date", async () => {
     const response = await change({ seedsSprouted: 5, testedOn: "2025-04-02" });
-    expect(response.body.germinationRate).toBe(0.5);
+    expect(response.body.lastTestRate).toBe(0.5);
     expect(response.body.lastTestedOn).toBe("2025-04-02");
     expect(response.body.quantity).toBe(40);
   });
@@ -347,7 +361,7 @@ describe("changing a test", () => {
   it("keeps sprouted within tested", async () => {
     expect((await change({ seedsTested: 7 })).body.field).toBe("seedsSprouted");
     expect((await change({ seedsSprouted: 11 })).body.field).toBe("seedsSprouted");
-    expect((await lot(seedLot)).germinationRate).toBe(0.8);
+    expect((await lot(seedLot)).lastTestRate).toBe(0.8);
   });
 
   it("cannot move to another container", async () => {
@@ -402,7 +416,7 @@ describe("removing a test", () => {
     const latest = (await add("2025-06-01", 6)).germinationTests[0].id;
     await call("DELETE", `/api/germination-tests/${latest}`);
     const after = await lot(seedLot);
-    expect(after.germinationRate).toBe(0.9);
+    expect(after.lastTestRate).toBe(0.9);
     expect(after.lastTestedOn).toBe("2025-01-15");
   });
 
@@ -501,5 +515,57 @@ describe("tests and the rest of the inventory", () => {
     expect(byId.get(seedLot)).toMatchObject({ germinationRate: 0.7, germinationBasis: "tested" });
     expect(byId.get(gramLot)).toMatchObject({ germinationBasis: "estimated" });
     expect(byId.get(gramLot).germinationTests).toEqual([]);
+  });
+});
+
+describe("estimates by where the seed is kept", () => {
+  it("ages a tested lot from its test, more slowly in the freezer", async () => {
+    const siteId = (db.prepare("SELECT id FROM site").get() as { id: string }).id;
+    const freezer = (
+      await create("/api/locations", { siteId, name: "Chest freezer", storageType: "freezer" })
+    ).id;
+    await create(`/api/lots/${gramLot}/germination-tests`, {
+      containerId: jar,
+      testedOn: "2025-06-01",
+      seedsTested: 10,
+      seedsSprouted: 9,
+    });
+    await call("PATCH", `/api/containers/${tin}`, { locationId: freezer });
+
+    const crop = db
+      .prepare(
+        "SELECT fresh_germination_rate AS rate, storage_life_years AS life FROM crop WHERE id = ?",
+      )
+      .get(okraCrop) as { rate: number; life: number };
+    const at = (storageMultiplier: number) =>
+      estimateGermination({
+        freshRate: crop.rate,
+        storageLifeYears: crop.life,
+        harvestYear: 2024,
+        latestTest: { rate: 0.9, testedOn: "2025-06-01" },
+        storageMultiplier,
+        on: today(),
+      })?.rate as number;
+
+    const tested = await lot(gramLot);
+    const [onShelf, frozen] = tested.containers;
+    expect(onShelf.germinationRate).toBe(at(1));
+    expect(frozen.germinationRate).toBe(at(4));
+    expect(frozen.germinationRate).toBeGreaterThan(onShelf.germinationRate);
+    expect(tested.lastTestRate).toBe(0.9);
+    expect(tested.germinationBasis).toBe("tested");
+    // The lot's figure is weighted by what each container holds.
+    const weighted =
+      (onShelf.germinationRate * onShelf.quantity + frozen.germinationRate * frozen.quantity) /
+      (onShelf.quantity + frozen.quantity);
+    expect(tested.germinationRate).toBeCloseTo(weighted, 4);
+    expect((await container(tin)).germinationRate).toBe(frozen.germinationRate);
+    expect((await container(tin)).lot.germinationBasis).toBe("tested");
+  });
+
+  it("follows the storage multipliers in settings", async () => {
+    const before = (await lot(seedLot)).germinationRate;
+    await call("PATCH", "/api/settings", { storageMultiplierRoom: 2 });
+    expect((await lot(seedLot)).germinationRate).toBeGreaterThan(before);
   });
 });
