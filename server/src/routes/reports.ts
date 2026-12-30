@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { type CoverageCrop, cropCoverage } from "../coverage.js";
 import type { Db } from "../db.js";
 import { today } from "../fields.js";
+import { rotationLists } from "../rotation.js";
 import { getSettings } from "../settings.js";
 import { readLots } from "./lots.js";
 
@@ -22,5 +23,13 @@ export function registerReportRoutes(app: FastifyInstance, db: Db): void {
       asOf: today(),
       crops: crops.map((crop) => cropCoverage(crop, lots, peopleCount)),
     };
+  });
+
+  /** The plant-first, test and replace lists, using the thresholds in settings. */
+  app.get("/api/reports/rotation", () => {
+    const { plantFirstBelowRate, replaceBelowRate, retestAfterMonths } = getSettings(db);
+    const thresholds = { plantFirstBelowRate, replaceBelowRate, retestAfterMonths };
+    const asOf = today();
+    return { asOf, thresholds, ...rotationLists(readLots(db), thresholds, asOf) };
   });
 }

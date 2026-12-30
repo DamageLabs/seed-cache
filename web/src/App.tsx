@@ -19,6 +19,7 @@ import { CoveragePage } from "./pages/CoveragePage";
 import { CropsPage } from "./pages/CropsPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LotPage } from "./pages/LotPage";
+import { RotationPage } from "./pages/RotationPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { SitesPage } from "./pages/SitesPage";
@@ -29,6 +30,7 @@ import { useSetupStatus } from "./queries";
 const PAGES = [
   { path: "/", label: "Inventory" },
   { path: "/coverage", label: "Coverage" },
+  { path: "/rotation", label: "Rotation" },
   { path: "/varieties", label: "Varieties" },
   { path: "/crops", label: "Crops" },
   { path: "/sites", label: "Sites and locations" },
@@ -125,6 +127,7 @@ function Shell() {
             <Route path="/lots/:id" element={<LotPage />} />
             <Route path="/containers/:id" element={<ContainerPage />} />
             <Route path="/coverage" element={<CoveragePage />} />
+            <Route path="/rotation" element={<RotationPage />} />
             <Route path="/varieties" element={<VarietiesPage />} />
             <Route path="/varieties/:id" element={<VarietyPage />} />
             <Route path="/crops" element={<CropsPage />} />
