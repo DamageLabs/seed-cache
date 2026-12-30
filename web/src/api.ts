@@ -331,6 +331,45 @@ export interface RotationEntry {
   sites: string[];
 }
 
+/** A problem in an import file. Row 1 is the header; null is the file as a whole. */
+export interface ImportError {
+  row: number | null;
+  column: string | null;
+  message: string;
+}
+
+export interface ImportSummary {
+  lots: number;
+  containers: number;
+  newVarieties: number;
+  tests: number;
+}
+
+export interface ImportLot {
+  cropName: string;
+  varietyName: string;
+  isNewVariety: boolean;
+  harvestYear: number;
+  unit: Unit;
+  sourceType: "bought" | "traded" | "saved" | null;
+  sourceName: string | null;
+  containers: {
+    row: number;
+    locationName: string;
+    siteName: string;
+    quantity: number;
+    test: { testedOn: string; seedsTested: number; seedsSprouted: number } | null;
+  }[];
+}
+
+/** What an import file would create, and every problem in it. */
+export interface ImportPlan {
+  rowCount: number;
+  errors: ImportError[];
+  lots: ImportLot[];
+  summary: ImportSummary;
+}
+
 /** A container with seed, as the location report lists it. */
 export interface HeldContainer {
   containerId: string;
@@ -489,6 +528,8 @@ export const api = {
   coverage: () => request<CoverageReport>("GET", "/api/reports/coverage"),
   rotation: () => request<RotationReport>("GET", "/api/reports/rotation"),
   locationReport: () => request<LocationReport>("GET", "/api/reports/locations"),
+  previewImport: (csv: string) => request<ImportPlan>("POST", "/api/import/preview", { csv }),
+  runImport: (csv: string) => request<ImportSummary>("POST", "/api/import", { csv }),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 

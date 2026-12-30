@@ -241,6 +241,18 @@ export function useRemoveSampleData() {
   });
 }
 
+/** Checking a file changes nothing, so it is a mutation only to be run on demand. */
+export const usePreviewImport = () => useMutation({ mutationFn: api.previewImport });
+
+/** An import adds varieties, lots and containers, so everything is read again. */
+export function useRunImport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.runImport,
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({
