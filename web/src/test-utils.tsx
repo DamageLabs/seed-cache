@@ -9,6 +9,7 @@ import type {
   Container,
   ContainerDetail,
   Crop,
+  CropCoverage,
   GerminationTestChanges,
   HistoryEntry,
   Location,
@@ -155,6 +156,8 @@ export interface FakeServer {
   inventory: Lot[];
   /** Ledger entries by container id, newest first. A container with none gets a starting entry. */
   history: Record<string, HistoryEntry[]>;
+  /** Lines of the coverage report, as the server would work them out. */
+  coverage: CropCoverage[];
   /** Whether the inventory counts as sample data. */
   hasSampleData: boolean;
   settings: Settings;
@@ -182,6 +185,7 @@ export function fakeServer(
     lots?: Record<string, LotSummary[]>;
     inventory?: Lot[];
     hasSampleData?: boolean;
+    coverage?: CropCoverage[];
     history?: Record<string, HistoryEntry[]>;
   } = {},
 ): FakeServer {
@@ -198,6 +202,7 @@ export function fakeServer(
     lots: structuredClone(initial.lots ?? {}),
     inventory: structuredClone(initial.inventory ?? []),
     hasSampleData: initial.hasSampleData ?? false,
+    coverage: structuredClone(initial.coverage ?? []),
     history: structuredClone(initial.history ?? {}),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
@@ -587,6 +592,12 @@ export function fakeServer(
         rerate(lot);
         return new Response(null, { status: 204 });
       }
+      case "GET /api/reports":
+        return json(200, {
+          peopleCount: server.settings.peopleCount,
+          asOf: "2026-06-01",
+          crops: server.coverage,
+        });
       case "DELETE /api/sample-data":
         server.inventory = [];
         server.hasSampleData = false;
