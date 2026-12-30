@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  type Addition,
   api,
   type ContainerChanges,
+  type Correction,
   type CropInput,
   type LocationChanges,
   type LotChanges,
   type NewContainer,
   type SiteChanges,
+  type Transfer,
   type VarietyInput,
+  type Withdrawal,
 } from "./api";
 
 const keys = {
@@ -19,6 +23,7 @@ const keys = {
   crops: ["crops"],
   varieties: ["varieties"],
   lots: ["lots"],
+  containers: ["containers"],
 } as const;
 
 export const useHealth = () =>
@@ -162,6 +167,7 @@ function useLotMutation<Input, Result>(mutationFn: (input: Input) => Promise<Res
       Promise.all([
         client.invalidateQueries({ queryKey: keys.lots }),
         client.invalidateQueries({ queryKey: keys.varieties }),
+        client.invalidateQueries({ queryKey: keys.containers }),
       ]),
   });
 }
@@ -181,6 +187,19 @@ export const useUpdateContainer = () =>
     api.updateContainer(id, changes),
   );
 export const useRemoveContainer = () => useLotMutation(api.removeContainer);
+
+export const useContainer = (id: string) =>
+  useQuery({ queryKey: [...keys.containers, id], queryFn: () => api.container(id) });
+
+/** Ledger entries change what a container holds, and so its lot and variety. */
+export const useWithdraw = () =>
+  useLotMutation(({ id, entry }: { id: string; entry: Withdrawal }) => api.withdraw(id, entry));
+export const useAddSeed = () =>
+  useLotMutation(({ id, entry }: { id: string; entry: Addition }) => api.addSeed(id, entry));
+export const useTransfer = () =>
+  useLotMutation(({ id, entry }: { id: string; entry: Transfer }) => api.transfer(id, entry));
+export const useCorrect = () =>
+  useLotMutation(({ id, entry }: { id: string; entry: Correction }) => api.correct(id, entry));
 
 /** Sample data spans varieties, lots and locations, so everything is read again. */
 export function useRemoveSampleData() {
