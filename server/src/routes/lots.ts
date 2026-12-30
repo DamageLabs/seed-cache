@@ -220,7 +220,7 @@ function readLot(db: Db, id: string) {
   return serializeLot(lot, containers, containerQuantities(db));
 }
 
-function requireLot(db: Db, id: string) {
+export function requireLot(db: Db, id: string) {
   const lot = readLot(db, id);
   if (!lot) throw new HttpError(404, "That lot does not exist");
   return lot;

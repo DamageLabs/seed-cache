@@ -7,7 +7,7 @@ import type { Db } from "./db.js";
  */
 
 /** Sums of decimal grams pick up binary noise; four places is finer than any scale. */
-const tidy = (value: number) => Math.round(value * 10000) / 10000;
+export const tidy = (value: number) => Math.round(value * 10000) / 10000;
 
 /** The quantity in every container that has ledger entries, by container id. */
 export function containerQuantities(db: Db): Map<string, number> {
