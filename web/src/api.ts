@@ -147,6 +147,70 @@ export interface Lot {
   containers: Container[];
 }
 
+export type WithdrawalReason = "sown" | "given_away" | "discarded";
+export type LedgerReason = WithdrawalReason | "initial" | "received" | "transfer" | "correction";
+
+/** One line of a container's history. Plantings and tests will join these as their own kinds. */
+export interface HistoryEntry {
+  kind: "transaction";
+  id: string;
+  occurredOn: string;
+  reason: LedgerReason;
+  /** In the lot's unit; negative when seed left the container. */
+  quantityChange: number;
+  /** What the container held after this entry. */
+  balance: number;
+  note: string | null;
+  /** For a transfer, the container at the other end. */
+  otherContainerId: string | null;
+  otherContainerCode: string | null;
+}
+
+/** A container with its lot, its history, and where a transfer could go. */
+export interface ContainerDetail extends Container {
+  lot: {
+    id: string;
+    code: string;
+    varietyId: string;
+    varietyName: string;
+    cropName: string;
+    harvestYear: number;
+    unit: Unit;
+  };
+  siblings: {
+    id: string;
+    code: string;
+    locationName: string;
+    siteName: string;
+    quantity: number;
+  }[];
+  history: HistoryEntry[];
+}
+
+/** Fields every ledger entry takes. The date is left out for today. */
+interface EntryDetails {
+  occurredOn?: string;
+  note: string | null;
+}
+
+export interface Withdrawal extends EntryDetails {
+  quantity: number;
+  reason: WithdrawalReason;
+}
+
+export interface Addition extends EntryDetails {
+  quantity: number;
+}
+
+export interface Transfer extends EntryDetails {
+  quantity: number;
+  toContainerId: string;
+}
+
+export interface Correction extends EntryDetails {
+  countedQuantity: number;
+}
+
 export interface NewContainer {
   locationId: string;
   /** Null for a container that starts empty. */
@@ -251,6 +315,16 @@ export const api = {
   updateContainer: (id: string, changes: ContainerChanges) =>
     request<Lot>("PATCH", `/api/containers/${id}`, changes),
   removeContainer: (id: string) => request<void>("DELETE", `/api/containers/${id}`),
+
+  container: (id: string) => request<ContainerDetail>("GET", `/api/containers/${id}`),
+  withdraw: (id: string, entry: Withdrawal) =>
+    request<ContainerDetail>("POST", `/api/containers/${id}/withdrawals`, entry),
+  addSeed: (id: string, entry: Addition) =>
+    request<ContainerDetail>("POST", `/api/containers/${id}/additions`, entry),
+  transfer: (id: string, entry: Transfer) =>
+    request<ContainerDetail>("POST", `/api/containers/${id}/transfers`, entry),
+  correct: (id: string, entry: Correction) =>
+    request<ContainerDetail>("POST", `/api/containers/${id}/corrections`, entry),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 
