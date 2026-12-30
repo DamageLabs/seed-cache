@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { Db } from "./db.js";
 import { HttpError } from "./http.js";
 import { registerCropRoutes } from "./routes/crops.js";
+import { registerLedgerRoutes } from "./routes/ledger.js";
 import { registerLocationRoutes } from "./routes/locations.js";
 import { registerLotRoutes } from "./routes/lots.js";
 import { registerSampleDataRoutes } from "./routes/sample-data.js";
@@ -38,6 +39,7 @@ export function buildApp({ db, webDir, logger = false }: AppOptions): FastifyIns
   registerCropRoutes(app, db);
   registerVarietyRoutes(app, db);
   registerLotRoutes(app, db);
+  registerLedgerRoutes(app, db);
   registerSampleDataRoutes(app, db);
 
   // Every error leaves as { error, field? }. Only messages written for the
