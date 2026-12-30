@@ -7,7 +7,9 @@ import { vi } from "vitest";
 import { App } from "./App";
 import type {
   Container,
+  ContainerDetail,
   Crop,
+  HistoryEntry,
   Location,
   Lot,
   LotSummary,
@@ -139,6 +141,8 @@ export interface FakeServer {
   lots: Record<string, LotSummary[]>;
   /** Lots with their containers, as the inventory shows them. */
   inventory: Lot[];
+  /** Ledger entries by container id, newest first. A container with none gets a starting entry. */
+  history: Record<string, HistoryEntry[]>;
   /** Whether the inventory counts as sample data. */
   hasSampleData: boolean;
   settings: Settings;
@@ -166,6 +170,7 @@ export function fakeServer(
     lots?: Record<string, LotSummary[]>;
     inventory?: Lot[];
     hasSampleData?: boolean;
+    history?: Record<string, HistoryEntry[]>;
   } = {},
 ): FakeServer {
   let offline = false;
@@ -181,6 +186,7 @@ export function fakeServer(
     lots: structuredClone(initial.lots ?? {}),
     inventory: structuredClone(initial.inventory ?? []),
     hasSampleData: initial.hasSampleData ?? false,
+    history: structuredClone(initial.history ?? {}),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
     failNext: (call, status, error, field) => failures.set(call, json(status, { error, field })),
@@ -222,6 +228,73 @@ export function fakeServer(
 
   const lotHolding = (containerId: string) =>
     server.inventory.find((lot) => lot.containers.some((c) => c.id === containerId));
+
+  const historyOf = (container: Container): HistoryEntry[] => {
+    server.history[container.id] ??= container.isEmpty
+      ? []
+      : [
+          {
+            kind: "transaction",
+            id: `entry-${nextId++}`,
+            occurredOn: "2024-11-02",
+            reason: "initial",
+            quantityChange: container.quantity,
+            balance: container.quantity,
+            note: null,
+            otherContainerId: null,
+            otherContainerCode: null,
+          },
+        ];
+    return server.history[container.id] as HistoryEntry[];
+  };
+
+  /** Change what a container holds and record it, as the ledger would. */
+  const record = (
+    lot: Lot,
+    container: Container,
+    change: number,
+    entry: Partial<HistoryEntry> & { reason: HistoryEntry["reason"] },
+    body: Record<string, unknown>,
+  ) => {
+    const history = historyOf(container);
+    container.quantity += change;
+    container.isEmpty = container.quantity <= 0;
+    container.seedCount = lot.unit === "seeds" ? container.quantity : null;
+    history.unshift({
+      kind: "transaction",
+      id: `entry-${nextId++}`,
+      occurredOn: (body.occurredOn as string) ?? "2026-01-01",
+      quantityChange: change,
+      balance: container.quantity,
+      note: (body.note as string | null) ?? null,
+      otherContainerId: null,
+      otherContainerCode: null,
+      ...entry,
+    });
+  };
+
+  const detail = (lot: Lot, container: Container): ContainerDetail => ({
+    ...container,
+    lot: {
+      id: lot.id,
+      code: lot.code,
+      varietyId: lot.varietyId,
+      varietyName: lot.varietyName,
+      cropName: lot.cropName,
+      harvestYear: lot.harvestYear,
+      unit: lot.unit,
+    },
+    siblings: lot.containers
+      .filter((other) => other.id !== container.id)
+      .map(({ id, code, locationName, siteName, quantity }) => ({
+        id,
+        code,
+        locationName,
+        siteName,
+        quantity,
+      })),
+    history: historyOf(container),
+  });
 
   const handle = (method: string, path: string, body: Record<string, unknown>): Response => {
     const [, , resource, id, part] = path.split("/");
@@ -357,6 +430,40 @@ export function fakeServer(
       case "DELETE /api/lots":
         server.inventory = server.inventory.filter((lot) => lot.id !== id);
         return new Response(null, { status: 204 });
+      case "GET /api/containers": {
+        const lot = lotHolding(id ?? "");
+        const container = lot?.containers.find((candidate) => candidate.id === id);
+        if (!lot || !container) return json(404, { error: "That container does not exist" });
+        return json(200, detail(lot, container));
+      }
+      case "POST /api/containers": {
+        const lot = lotHolding(id ?? "");
+        const container = lot?.containers.find((candidate) => candidate.id === id);
+        if (!lot || !container) return json(404, { error: "That container does not exist" });
+        const amount = body.quantity as number;
+        if (part === "withdrawals") {
+          record(lot, container, -amount, { reason: body.reason as HistoryEntry["reason"] }, body);
+        } else if (part === "additions") {
+          record(lot, container, amount, { reason: "received" }, body);
+        } else if (part === "corrections") {
+          const change = (body.countedQuantity as number) - container.quantity;
+          record(lot, container, change, { reason: "correction" }, body);
+        } else if (part === "transfers") {
+          const other = lot.containers.find((candidate) => candidate.id === body.toContainerId);
+          if (!other) return json(400, { error: "No such container", field: "toContainerId" });
+          const ends = (to: Container) => ({
+            reason: "transfer" as const,
+            otherContainerId: to.id,
+            otherContainerCode: to.code,
+          });
+          record(lot, container, -amount, ends(other), body);
+          record(lot, other, amount, ends(container), body);
+        } else {
+          return json(404, { error: "Not found" });
+        }
+        retotal(lot);
+        return json(201, detail(lot, container));
+      }
       case "PATCH /api/containers": {
         const lot = lotHolding(id ?? "");
         const container = lot?.containers.find((candidate) => candidate.id === id);

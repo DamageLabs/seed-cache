@@ -161,7 +161,9 @@ export function LotPage() {
               {data.containers.map((container) => (
                 <Table.Tr key={container.id}>
                   <Table.Th scope="row" fw={500} ff="monospace">
-                    {container.code}
+                    <Anchor component={Link} to={`/containers/${container.id}`} inherit>
+                      {container.code}
+                    </Anchor>
                   </Table.Th>
                   <Table.Td>
                     {container.locationName}
