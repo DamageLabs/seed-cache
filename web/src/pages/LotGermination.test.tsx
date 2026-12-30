@@ -34,6 +34,7 @@ const TESTED_LOT: Lot = {
   germinationRate: 0.8,
   germinationBasis: "tested",
   lastTestedOn: "2025-03-01",
+  lastTestRate: 0.8,
   germinationTests: [MARCH_TEST],
 };
 
@@ -63,7 +64,9 @@ describe("a lot's germination", () => {
     start();
     renderApp("/lots/lot-okra");
 
-    expect(await screen.findByText("50% estimated")).toBeVisible();
+    expect(await screen.findByText("From the crop's figure and the seed's age")).toBeVisible();
+    // The lot's own figure and each container's carry the label.
+    expect(screen.getAllByText("50% estimated")).toHaveLength(3);
     expect(screen.getByText(/This lot has not been tested/)).toBeVisible();
   });
 
@@ -71,15 +74,16 @@ describe("a lot's germination", () => {
     start({ ...OKRA_LOT, germinationRate: null, germinationBasis: null });
     renderApp("/lots/lot-okra");
 
-    expect(await screen.findByText("Not known")).toBeVisible();
-    expect(screen.getByText("This lot has not been tested.")).toBeVisible();
+    expect(await screen.findByText("This lot has not been tested.")).toBeVisible();
+    expect(screen.getAllByText("Not known").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/estimated$/)).not.toBeInTheDocument();
   });
 
   it("lists the tests and shows the latest as the lot's rate", async () => {
     start(TESTED_LOT);
     renderApp("/lots/lot-okra");
 
-    expect(await screen.findByText("80% tested 1 Mar 2025")).toBeVisible();
+    expect(await screen.findByText("Test of 1 Mar 2025 found 80%")).toBeVisible();
     const test = within(rowOf("8 of 10"));
     expect(test.getByText("1 Mar 2025")).toBeVisible();
     expect(test.getByText("80%")).toBeVisible();
@@ -116,7 +120,8 @@ describe("recording a germination test", () => {
         seedsSprouted: 8,
       },
     });
-    expect(await screen.findByText(/^80% tested/)).toBeVisible();
+    expect(await screen.findByText(/^Test of .* found 80%$/)).toBeVisible();
+    expect(screen.getAllByText("80% tested").length).toBeGreaterThan(0);
     expect(within(rowOf("8 of 10")).getByText("10 seeds")).toBeVisible();
     // 50 seeds, less the 10 tested.
     expect(screen.getAllByText("40 seeds").length).toBeGreaterThan(0);
@@ -239,7 +244,7 @@ describe("changing a germination test", () => {
       call: "PATCH /api/germination-tests/test-march",
       body: { testedOn: "2025-03-01", seedsTested: 20, seedsSprouted: 8 },
     });
-    expect(await screen.findByText("40% tested 1 Mar 2025")).toBeVisible();
+    expect(await screen.findByText("Test of 1 Mar 2025 found 40%")).toBeVisible();
     expect(screen.getByText("8 of 20")).toBeVisible();
   });
 
@@ -257,7 +262,7 @@ describe("changing a germination test", () => {
       call: "DELETE /api/germination-tests/test-march",
       body: undefined,
     });
-    expect(await screen.findByText("50% estimated")).toBeVisible();
+    expect(await screen.findByText("From the crop's figure and the seed's age")).toBeVisible();
     expect(screen.queryByText("8 of 10")).not.toBeInTheDocument();
   });
 });
@@ -295,5 +300,66 @@ describe("a germination test in a container's history", () => {
     );
     expect(line.getByText("1 Mar 2025")).toBeVisible();
     expect(line.getByText("−0.56 g")).toBeVisible();
+  });
+});
+
+describe("every screen that shows a rate", () => {
+  it("labels it estimated in the inventory until the lot is tested", async () => {
+    start();
+    renderApp("/");
+
+    const lot = within(
+      (await screen.findByRole("rowheader", { name: "A24-001" })).closest("tr") as HTMLElement,
+    );
+    expect(lot.getByText("50% estimated")).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "Germination today" })).toBeVisible();
+  });
+
+  it("labels it tested in the inventory once the lot has a test", async () => {
+    start(TESTED_LOT);
+    renderApp("/");
+
+    const lot = within(
+      (await screen.findByRole("rowheader", { name: "A24-001" })).closest("tr") as HTMLElement,
+    );
+    expect(lot.getByText("80% tested")).toBeVisible();
+  });
+
+  it("labels each container's rate on the lot page", async () => {
+    const [jar, bag] = OKRA_LOT.containers as [
+      Lot["containers"][number],
+      Lot["containers"][number],
+    ];
+    // The same lot ages more slowly in the fridge.
+    start({
+      ...TESTED_LOT,
+      containers: [
+        { ...jar, germinationRate: 0.72 },
+        { ...bag, germinationRate: 0.76 },
+      ],
+    });
+    renderApp("/lots/lot-okra");
+
+    const row = (name: string) =>
+      within(screen.getByRole("rowheader", { name }).closest("tr") as HTMLElement);
+    expect((await screen.findAllByText("80% tested")).length).toBe(1);
+    expect(row("A24-001-A1").getByText("72% tested")).toBeVisible();
+    expect(row("A24-001-A2").getByText("76% tested")).toBeVisible();
+  });
+
+  it("labels the rate on the container page", async () => {
+    start(TESTED_LOT);
+    renderApp("/containers/container-1");
+
+    expect(await screen.findByText("50% tested")).toBeVisible();
+    expect(screen.getByText("Germination today")).toBeVisible();
+  });
+
+  it("says not known when there is nothing to estimate from", async () => {
+    const containers = OKRA_LOT.containers.map((held) => ({ ...held, germinationRate: null }));
+    start({ ...OKRA_LOT, germinationRate: null, germinationBasis: null, containers });
+    renderApp("/containers/container-1");
+
+    expect(await screen.findByText("Not known")).toBeVisible();
   });
 });
