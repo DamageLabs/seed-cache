@@ -43,6 +43,15 @@ describe("insertRow", () => {
     });
   });
 
+  it("never gives two writes the same time on the real clock", () => {
+    const stamps = Array.from({ length: 200 }, (_, index) => {
+      const id = insertRow(db, "crop", { name: `Crop ${index}` }, { siteId: fx.siteId });
+      return raw("crop", id).created_at as string;
+    });
+    expect(new Set(stamps).size).toBe(200);
+    expect([...stamps].sort()).toEqual(stamps);
+  });
+
   it("leaves the site empty before first-run setup", () => {
     const id = insertRow(db, "crop", { name: "Squash" }, { siteId: null });
     expect(raw("crop", id).updated_site_id).toBeNull();

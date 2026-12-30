@@ -84,8 +84,17 @@ function assertWritableColumns(db: Db, table: SyncedTable, values: Row): string[
   return names;
 }
 
+let lastStamp = 0;
+
+/**
+ * The time of a write. The real clock never gives two writes the same
+ * millisecond: a later write always has a later time, so records made back
+ * to back can still be put in the order they were made.
+ */
 function timestamp(context: WriteContext): string {
-  return (context.now?.() ?? new Date()).toISOString();
+  if (context.now) return context.now().toISOString();
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return new Date(lastStamp).toISOString();
 }
 
 /** Insert a row, giving it an id and stamping the common columns. Returns the new id. */
