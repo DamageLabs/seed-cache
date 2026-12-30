@@ -4,7 +4,7 @@ import { nextContainerCode, nextLotCode } from "../codes.js";
 import type { Db } from "../db.js";
 import { dateField, optionalText, today } from "../fields.js";
 import { HttpError, parseBody, requireContext } from "../http.js";
-import { containerQuantities, seedCount, sumQuantities } from "../quantity.js";
+import { containerQuantities, seedCount, seedsAsQuantity, sumQuantities } from "../quantity.js";
 import {
   getLive,
   insertRow,
@@ -22,12 +22,24 @@ interface LotRow {
   crop_id: string;
   crop_name: string;
   crop_seeds_per_gram: number | null;
+  crop_fresh_germination_rate: number | null;
   source_type: string | null;
   source_name: string | null;
   harvest_year: number;
   unit: "grams" | "seeds";
   seeds_per_gram: number | null;
   plants_saved_from: number | null;
+}
+
+interface TestRow {
+  id: string;
+  created_at: string;
+  lot_id: string;
+  container_id: string;
+  container_code: string;
+  tested_on: string;
+  seeds_tested: number;
+  seeds_sprouted: number;
 }
 
 interface ContainerRow {
@@ -130,6 +142,7 @@ type ContainerInput = z.infer<typeof containerCreateSchema>;
 const SELECT_LOTS = `
   SELECT lot.id, lot.code, lot.variety_id, variety.name AS variety_name,
          crop.id AS crop_id, crop.name AS crop_name, crop.seeds_per_gram AS crop_seeds_per_gram,
+         crop.fresh_germination_rate AS crop_fresh_germination_rate,
          lot.source_type, lot.source_name, lot.harvest_year, lot.unit, lot.seeds_per_gram,
          lot.plants_saved_from
   FROM lot
@@ -146,7 +159,21 @@ const SELECT_CONTAINERS = `
   JOIN site ON site.id = location.site_id
   WHERE container.deleted_at IS NULL`;
 
-function serializeLot(lot: LotRow, containers: ContainerRow[], quantities: Map<string, number>) {
+/** Newest test first. A removed container's tests still count for the lot. */
+const SELECT_TESTS = `
+  SELECT test.id, test.created_at, test.lot_id, test.container_id,
+         container.code AS container_code, test.tested_on, test.seeds_tested, test.seeds_sprouted
+  FROM germination_test test
+  JOIN container ON container.id = test.container_id
+  WHERE test.deleted_at IS NULL`;
+const TEST_ORDER = "ORDER BY test.tested_on DESC, test.created_at DESC, test.rowid DESC";
+
+function serializeLot(
+  lot: LotRow,
+  containers: ContainerRow[],
+  quantities: Map<string, number>,
+  tests: TestRow[],
+) {
   // The lot's own figure wins; the crop's is the fallback.
   const seedsPerGram = lot.seeds_per_gram ?? lot.crop_seeds_per_gram;
   const held = containers
@@ -170,6 +197,22 @@ function serializeLot(lot: LotRow, containers: ContainerRow[], quantities: Map<s
       };
     });
   const quantity = sumQuantities(held.map((container) => container.quantity));
+  const germinationTests = tests.map((test) => ({
+    id: test.id,
+    createdAt: test.created_at,
+    containerId: test.container_id,
+    containerCode: test.container_code,
+    testedOn: test.tested_on,
+    seedsTested: test.seeds_tested,
+    seedsSprouted: test.seeds_sprouted,
+    rate: test.seeds_sprouted / test.seeds_tested,
+    /** What the test took from its container, in the lot's unit; null when not known. */
+    deduction: seedsAsQuantity(test.seeds_tested, lot.unit, seedsPerGram),
+  }));
+  // The latest test is the lot's rate. Until there is one, the crop's fresh
+  // rate stands in as an estimate.
+  const latest = germinationTests[0];
+  const germinationRate = latest ? latest.rate : lot.crop_fresh_germination_rate;
   return {
     id: lot.id,
     code: lot.code,
@@ -182,7 +225,13 @@ function serializeLot(lot: LotRow, containers: ContainerRow[], quantities: Map<s
     harvestYear: lot.harvest_year,
     unit: lot.unit,
     seedsPerGram: lot.seeds_per_gram,
+    /** The figure counts are worked out with: the lot's, or else the crop's. */
+    seedsPerGramUsed: seedsPerGram,
     plantsSavedFrom: lot.plants_saved_from,
+    germinationRate,
+    germinationBasis: latest ? "tested" : germinationRate === null ? null : "estimated",
+    lastTestedOn: latest?.testedOn ?? null,
+    germinationTests,
     quantity,
     seedCount: seedCount(quantity, lot.unit, seedsPerGram),
     isEmpty: quantity <= 0,
@@ -193,12 +242,19 @@ function serializeLot(lot: LotRow, containers: ContainerRow[], quantities: Map<s
 function readLots(db: Db) {
   const lots = db.prepare(SELECT_LOTS).all() as LotRow[];
   const containers = db.prepare(SELECT_CONTAINERS).all() as ContainerRow[];
+  const tests = db.prepare(`${SELECT_TESTS} ${TEST_ORDER}`).all() as TestRow[];
   const quantities = containerQuantities(db);
   const byLot = new Map<string, ContainerRow[]>();
   for (const container of containers) {
     const list = byLot.get(container.lot_id) ?? [];
     list.push(container);
     byLot.set(container.lot_id, list);
+  }
+  const testsByLot = new Map<string, TestRow[]>();
+  for (const test of tests) {
+    const list = testsByLot.get(test.lot_id) ?? [];
+    list.push(test);
+    testsByLot.set(test.lot_id, list);
   }
   return lots
     .sort(
@@ -208,7 +264,9 @@ function readLots(db: Db) {
         b.harvest_year - a.harvest_year ||
         a.code.localeCompare(b.code),
     )
-    .map((lot) => serializeLot(lot, byLot.get(lot.id) ?? [], quantities));
+    .map((lot) =>
+      serializeLot(lot, byLot.get(lot.id) ?? [], quantities, testsByLot.get(lot.id) ?? []),
+    );
 }
 
 function readLot(db: Db, id: string) {
@@ -217,7 +275,10 @@ function readLot(db: Db, id: string) {
   const containers = db
     .prepare(`${SELECT_CONTAINERS} AND container.lot_id = ?`)
     .all(id) as ContainerRow[];
-  return serializeLot(lot, containers, containerQuantities(db));
+  const tests = db
+    .prepare(`${SELECT_TESTS} AND test.lot_id = ? ${TEST_ORDER}`)
+    .all(id) as TestRow[];
+  return serializeLot(lot, containers, containerQuantities(db), tests);
 }
 
 export function requireLot(db: Db, id: string) {
@@ -406,7 +467,12 @@ export function registerLotRoutes(app: FastifyInstance, db: Db): void {
          FROM ledger_transaction WHERE container_id = ? AND deleted_at IS NULL`,
       )
       .get(id) as { entries: number; later: number | null };
-    const untouched = (history.later ?? 0) === 0 && history.entries <= 1;
+    const tests = db
+      .prepare(
+        "SELECT count(*) AS tests FROM germination_test WHERE container_id = ? AND deleted_at IS NULL",
+      )
+      .get(id) as { tests: number };
+    const untouched = (history.later ?? 0) === 0 && history.entries <= 1 && tests.tests === 0;
     if (!held?.isEmpty && !untouched) {
       throw new HttpError(409, "Only an empty container can be removed");
     }
