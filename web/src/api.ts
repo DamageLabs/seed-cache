@@ -312,6 +312,36 @@ export interface CoverageReport {
   crops: CropCoverage[];
 }
 
+/** One lot's line in a rotation list. */
+export interface RotationEntry {
+  lotId: string;
+  code: string;
+  varietyId: string;
+  varietyName: string;
+  cropName: string;
+  harvestYear: number;
+  unit: Unit;
+  quantity: number;
+  seedCount: number | null;
+  germinationRate: number | null;
+  germinationBasis: GerminationBasis | null;
+  lastTestedOn: string | null;
+  lastTestRate: number | null;
+  /** The sites holding seed of this lot. */
+  sites: string[];
+}
+
+export type PlantFirstReason = "oldest" | "low_germination";
+export type TestReason = "never_tested" | "test_out_of_date";
+
+export interface RotationReport {
+  asOf: string;
+  thresholds: { plantFirstBelowRate: number; replaceBelowRate: number; retestAfterMonths: number };
+  plantFirst: (RotationEntry & { reasons: PlantFirstReason[] })[];
+  test: (RotationEntry & { reason: TestReason })[];
+  replace: RotationEntry[];
+}
+
 /** A failed request, with a message written for the user. */
 export class ApiError extends Error {
   constructor(
@@ -410,6 +440,7 @@ export const api = {
   removeGerminationTest: (id: string) => request<void>("DELETE", `/api/germination-tests/${id}`),
 
   coverage: () => request<CoverageReport>("GET", "/api/reports/coverage"),
+  rotation: () => request<RotationReport>("GET", "/api/reports/rotation"),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 

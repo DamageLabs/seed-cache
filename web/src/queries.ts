@@ -27,6 +27,7 @@ const keys = {
   lots: ["lots"],
   containers: ["containers"],
   coverage: ["reports", "coverage"],
+  rotation: ["reports", "rotation"],
 } as const;
 
 export const useHealth = () =>
@@ -221,6 +222,10 @@ export const useRemoveGerminationTest = () => useLotMutation(api.removeGerminati
  */
 export const useCoverage = () =>
   useQuery({ queryKey: keys.coverage, queryFn: api.coverage, gcTime: 0 });
+
+/** The rotation lists rest on lots, tests and settings, so they are read fresh too. */
+export const useRotation = () =>
+  useQuery({ queryKey: keys.rotation, queryFn: api.rotation, gcTime: 0 });
 
 /** Sample data spans varieties, lots and locations, so everything is read again. */
 export function useRemoveSampleData() {
