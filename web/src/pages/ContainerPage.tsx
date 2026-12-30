@@ -15,7 +15,13 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, type HistoryEntry } from "../api";
 import { type LedgerAction, type LedgerEntry, LedgerForm } from "../components/LedgerForm";
-import { formatChange, formatDate, formatQuantity, REASON_LABELS } from "../format";
+import {
+  formatChange,
+  formatDate,
+  formatGermination,
+  formatQuantity,
+  REASON_LABELS,
+} from "../format";
 import { useAddSeed, useContainer, useCorrect, useTransfer, useWithdraw } from "../queries";
 
 const TITLES: Record<LedgerAction, string> = {
@@ -123,6 +129,9 @@ export function ContainerPage() {
               {formatQuantity(data.quantity, lot.unit, data.seedCount)}
             </Text>
           )}
+        </Fact>
+        <Fact label="Germination today">
+          {formatGermination(data.germinationRate, lot.germinationBasis)}
         </Fact>
         <Fact label="Stored in">
           {data.siteName}: {data.locationName}
