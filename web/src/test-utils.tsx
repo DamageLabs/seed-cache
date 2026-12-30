@@ -13,6 +13,7 @@ import type {
   GerminationTestChanges,
   HistoryEntry,
   Location,
+  LocationReport,
   Lot,
   LotSummary,
   NewContainer,
@@ -161,6 +162,8 @@ export interface FakeServer {
   coverage: CropCoverage[];
   /** The rotation lists, as the server would work them out. */
   rotation: Pick<RotationReport, "plantFirst" | "test" | "replace">;
+  /** The location report, as the server would work it out. */
+  locationReport: Pick<LocationReport, "sites" | "singleSiteCrops">;
   /** Whether the inventory counts as sample data. */
   hasSampleData: boolean;
   settings: Settings;
@@ -190,6 +193,7 @@ export function fakeServer(
     hasSampleData?: boolean;
     coverage?: CropCoverage[];
     rotation?: Partial<Pick<RotationReport, "plantFirst" | "test" | "replace">>;
+    locationReport?: Partial<Pick<LocationReport, "sites" | "singleSiteCrops">>;
     history?: Record<string, HistoryEntry[]>;
   } = {},
 ): FakeServer {
@@ -208,6 +212,7 @@ export function fakeServer(
     hasSampleData: initial.hasSampleData ?? false,
     coverage: structuredClone(initial.coverage ?? []),
     rotation: structuredClone({ plantFirst: [], test: [], replace: [], ...initial.rotation }),
+    locationReport: structuredClone({ sites: [], singleSiteCrops: [], ...initial.locationReport }),
     history: structuredClone(initial.history ?? {}),
     settings: { ...DEFAULT_SETTINGS },
     requests: [],
@@ -598,6 +603,7 @@ export function fakeServer(
         return new Response(null, { status: 204 });
       }
       case "GET /api/reports":
+        if (id === "locations") return json(200, { asOf: "2026-06-01", ...server.locationReport });
         if (id === "rotation") {
           const { plantFirstBelowRate, replaceBelowRate, retestAfterMonths } = server.settings;
           return json(200, {
