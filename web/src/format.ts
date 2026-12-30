@@ -71,7 +71,13 @@ export const REASON_LABELS = {
   transfer: "Moved",
   discarded: "Discarded",
   correction: "Corrected to count",
+  germination_test: "Germination test",
 } as const;
+
+/** A rate from 0 to 1 as a whole percentage: "80%". */
+export function formatPercent(rate: number): string {
+  return `${Math.round(rate * 100)}%`;
+}
 
 /** Today as YYYY-MM-DD, where the browser is. */
 export function todayLocal(): string {
