@@ -28,6 +28,7 @@ const keys = {
   containers: ["containers"],
   coverage: ["reports", "coverage"],
   rotation: ["reports", "rotation"],
+  locationReport: ["reports", "locations"],
 } as const;
 
 export const useHealth = () =>
@@ -226,6 +227,10 @@ export const useCoverage = () =>
 /** The rotation lists rest on lots, tests and settings, so they are read fresh too. */
 export const useRotation = () =>
   useQuery({ queryKey: keys.rotation, queryFn: api.rotation, gcTime: 0 });
+
+/** What each site and location holds, read fresh each time it opens. */
+export const useLocationReport = () =>
+  useQuery({ queryKey: keys.locationReport, queryFn: api.locationReport, gcTime: 0 });
 
 /** Sample data spans varieties, lots and locations, so everything is read again. */
 export function useRemoveSampleData() {
