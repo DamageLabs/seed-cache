@@ -213,6 +213,7 @@ function readContainer(db: Db, id: string) {
       cropName: lot.cropName,
       harvestYear: lot.harvestYear,
       unit: lot.unit,
+      germinationBasis: lot.germinationBasis,
     },
     /** The lot's other containers: where a transfer can go. */
     siblings: lot.containers
