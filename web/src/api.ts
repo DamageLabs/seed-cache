@@ -370,6 +370,28 @@ export interface ImportPlan {
   summary: ImportSummary;
 }
 
+/** One table that can be exported, with how many rows it holds. */
+export interface ExportTable {
+  table: string;
+  rows: number;
+  /** Rows that have been removed. They are in the full export only. */
+  removed: number;
+}
+
+export interface ExportList {
+  schemaVersion: number;
+  tables: ExportTable[];
+}
+
+/** What restoring an export loaded. */
+export interface RestoreSummary {
+  site: { id: string; code: string; name: string };
+  schemaVersion: number;
+  exportedAt: string | null;
+  rows: Record<string, number>;
+  totalRows: number;
+}
+
 /** A container with seed, as the location report lists it. */
 export interface HeldContainer {
   containerId: string;
@@ -530,6 +552,10 @@ export const api = {
   locationReport: () => request<LocationReport>("GET", "/api/reports/locations"),
   previewImport: (csv: string) => request<ImportPlan>("POST", "/api/import/preview", { csv }),
   runImport: (csv: string) => request<ImportSummary>("POST", "/api/import", { csv }),
+
+  exportList: () => request<ExportList>("GET", "/api/export"),
+  restore: (input: { file: unknown; siteId: string }) =>
+    request<RestoreSummary>("POST", "/api/restore", input),
 
   removeSampleData: () => request<void>("DELETE", "/api/sample-data"),
 
