@@ -253,6 +253,19 @@ export function useRunImport() {
   });
 }
 
+/** Read fresh each time the page opens, so the counts match what would download. */
+export const useExportList = () =>
+  useQuery({ queryKey: ["export"], queryFn: api.exportList, gcTime: 0 });
+
+/** A restore fills an empty install, so everything is read again. */
+export function useRestore() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.restore,
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
 export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({

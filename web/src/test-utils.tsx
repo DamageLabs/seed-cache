@@ -10,6 +10,7 @@ import type {
   ContainerDetail,
   Crop,
   CropCoverage,
+  ExportTable,
   GerminationTestChanges,
   HistoryEntry,
   ImportPlan,
@@ -167,6 +168,8 @@ export interface FakeServer {
   locationReport: Pick<LocationReport, "sites" | "singleSiteCrops">;
   /** What checking an import file returns, whatever the file holds. */
   importPlan: ImportPlan;
+  /** The tables the Export page lists. */
+  exportTables: ExportTable[];
   /** Whether the inventory counts as sample data. */
   hasSampleData: boolean;
   settings: Settings;
@@ -198,6 +201,7 @@ export function fakeServer(
     rotation?: Partial<Pick<RotationReport, "plantFirst" | "test" | "replace">>;
     locationReport?: Partial<Pick<LocationReport, "sites" | "singleSiteCrops">>;
     importPlan?: ImportPlan;
+    exportTables?: ExportTable[];
     history?: Record<string, HistoryEntry[]>;
   } = {},
 ): FakeServer {
@@ -224,6 +228,14 @@ export function fakeServer(
         lots: [],
         summary: { lots: 0, containers: 0, newVarieties: 0, tests: 0 },
       },
+    ),
+    exportTables: structuredClone(
+      initial.exportTables ?? [
+        { table: "site", rows: 2, removed: 0 },
+        { table: "variety", rows: 12, removed: 1 },
+        { table: "lot", rows: 1, removed: 0 },
+        { table: "ledger_transaction", rows: 40, removed: 0 },
+      ],
     ),
     history: structuredClone(initial.history ?? {}),
     settings: { ...DEFAULT_SETTINGS },
@@ -632,6 +644,38 @@ export function fakeServer(
       case "POST /api/import":
         if (id === "preview") return json(200, server.importPlan);
         return json(201, server.importPlan.summary);
+      case "GET /api/export":
+        return json(200, { schemaVersion: 4, tables: server.exportTables });
+      case "POST /api/restore": {
+        // Enough of the real thing for the pages: the file's sites arrive,
+        // and the chosen one becomes this install's.
+        const file = body.file as {
+          schemaVersion: number;
+          exportedAt: string;
+          tables: Record<string, Record<string, unknown>[]>;
+        };
+        const sites = (file.tables.site ?? []).map((row) => ({
+          id: String(row.id),
+          name: String(row.name),
+          code: String(row.code),
+          lastSpringFrost: null,
+          firstFallFrost: null,
+          isThisInstall: row.id === body.siteId,
+        }));
+        const own = sites.find((site) => site.isThisInstall);
+        if (!own) return json(400, { error: "That site is not in this export file" });
+        server.sites.push(...sites);
+        const rows = Object.fromEntries(
+          Object.entries(file.tables).map(([table, list]) => [table, list.length]),
+        );
+        return json(201, {
+          site: { id: own.id, code: own.code, name: own.name },
+          schemaVersion: file.schemaVersion,
+          exportedAt: file.exportedAt,
+          rows,
+          totalRows: Object.values(rows).reduce((sum, count) => sum + count, 0),
+        });
+      }
       case "DELETE /api/sample-data":
         server.inventory = [];
         server.hasSampleData = false;
