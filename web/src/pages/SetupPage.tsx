@@ -1,5 +1,6 @@
 import { Container, Paper, Stack, Text, Title } from "@mantine/core";
 import { AcornLogo } from "../components/AcornLogo";
+import { RestoreForm } from "../components/RestoreForm";
 import { SiteForm } from "../components/SiteForm";
 import { useSetUp } from "../queries";
 
@@ -24,6 +25,18 @@ export function SetupPage() {
             submitLabel="Create site"
             onSubmit={(values) => setUp.mutateAsync(values)}
           />
+        </Paper>
+        <Paper withBorder p="md" radius="md">
+          <Stack gap="xs">
+            <Title order={2} size="h4">
+              Or restore from an export
+            </Title>
+            <Text size="sm">
+              If you have a file from the Export page of another install, load it here to bring back
+              every record.
+            </Text>
+            <RestoreForm />
+          </Stack>
         </Paper>
       </Stack>
     </Container>
